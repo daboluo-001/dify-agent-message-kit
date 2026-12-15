@@ -1,0 +1,82 @@
+# ==============================================================================
+# dify-agent-message-kit · Git Ignore Rules
+# ==============================================================================
+# NOTE: `dist/` is intentionally tracked so `demo/index.html` works out-of-the-box
+# (double-click / GitHub Pages / direct CDN) and `npm test` passes right after clone.
+# Run `npm run build` after modifying `src/` to keep `dist/` in sync.
+# If your workflow builds in CI and prefers excluding build outputs, uncomment:
+# dist/
+
+# ---- OS / Filesystem ----
+.DS_Store
+.DS_Store?
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+Icon?
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+*~
+
+# ---- Dependencies & Lockfiles (Zero-Dependency Project) ----
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/
+.pnp.*
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+*.tgz
+
+# ---- Logs & Runtime ----
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ---- Cache, Coverage & Temp ----
+.cache/
+.vite/
+.turbo/
+.parcel-cache/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig
+*.swp
+*.swo
+
+# ---- Environment & Local Secrets ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---- Editors & IDEs ----
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sublime-workspace
+*.sublime-project
+
+# ---- Local AI / Agent Tooling ----
+.claude/
+.cursor/
+.agents/

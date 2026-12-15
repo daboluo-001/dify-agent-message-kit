@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dify 智能体消息样式库 · 可视化案例画廊</title>
+  <link rel="stylesheet" href="../dist/dify-msg-kit.css" />
+  <style>
+    :root {
+      --g-canvas: #f3f6f9;
+      --g-surface: #ffffff;
+      --g-subtle: #f8fafc;
+      --g-border: #e2e8f0;
+      --g-border-strong: #cbd5e1;
+      --g-ink: #0f172a;
+      --g-ink-2: #475569;
+      --g-ink-3: #64748b;
+      --g-brand: #0b7a69;
+      --g-brand-hover: #086355;
+      --g-brand-soft: #ecfdf5;
+      --g-brand-border: #99f6e4;
+      --g-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --g-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --g-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      --g-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--g-canvas);
+      color: var(--g-ink);
+      font-family: var(--g-font);
+      font-size: 13.5px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---- Top Navigation Bar ---- */
+    .g-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--g-border);
+      padding: 0 24px;
+    }
+    .g-topbar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      min-height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 8px 0;
+    }
+    .g-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .g-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0b7a69 0%, #0d9488 60%, #0284c7 100%);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 3px 10px rgba(11, 122, 105, 0.28);
+      flex-shrink: 0;
+    }
+    .g-brand-title {
+      font-size: 15.5px;
+      font-weight: 800;
+      color: var(--g-ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .g-ver-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--g-brand-soft);
+      color: var(--g-brand);
+      border: 1px solid var(--g-brand-border);
+    }
+    .g-brand-sub {
+      font-size: 11.5px;
+      color: var(--g-ink-3);
+      margin-top: 1px;
+    }
+
+    .g-tabs {
+      display: inline-flex;
+      align-items: center;
+      background: #eef2f6;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--g-border);
+      gap: 4px;
+    }
+    .g-tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--g-ink-2);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 15px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .g-tab-btn:hover { color: var(--g-ink); }
+    .g-tab-btn.active {
+      background: #ffffff;
+      color: var(--g-brand);
+      border-color: var(--g-border-strong);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.07);
+    }
+
+    .g-top-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .g-density-switch {
+      display: inline-flex;
+      align-items: center;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--g-border);
+    }
+    .g-density-btn {
+      border: none;
+      background: transparent;
+      color: var(--g-ink-3);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .g-density-btn.active {
+      background: #ffffff;
+      color: var(--g-brand);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* ---- Main Container ---- */
+    .g-main {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px 24px 64px;
+    }
+    .g-panel { display: none; }
+    .g-panel.active { display: block; }
+
+    /* ---- Section Intro & Filters ---- */
+    .g-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: linear-gradient(120deg, #ffffff 0%, #f0fdfa 100%);
+      border: 1px solid var(--g-border);
+      box-shadow: var(--g-shadow);
+    }
+    .g-hero h2 {
+      margin: 0 0 3px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--g-ink);
+    }
+    .g-hero p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--g-ink-2);
+    }
+    .g-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .g-chip-btn {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--g-border-strong);
+      background: #ffffff;
+      color: var(--g-ink-2);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .g-chip-btn:hover {
+      border-color: var(--g-brand);
+      color: var(--g-brand);
+    }
+    .g-chip-btn.active {
+      background: var(--g-brand);
+      border-color: var(--g-brand);
+      color: #ffffff;
+    }
+
+    /* ---- Tab 1: Block Catalog Grid ---- */
+    .g-block-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 980px) {
+      .g-block-grid { grid-template-columns: 1fr; }
+    }
+    .g-block-card {
+      background: var(--g-surface);
+      border: 1px solid var(--g-border);
+      border-radius: 14px;
+      box-shadow: var(--g-shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .g-block-card.is-wide {
+      grid-column: 1 / -1;
+    }
+    .g-block-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 11px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--g-border);
+    }
+    .g-block-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .g-block-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--g-brand-soft);
+      color: var(--g-brand);
+      border: 1px solid var(--g-brand-border);
+      font-size: 11.5px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .g-block-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--g-ink);
+    }
+    .g-block-id {
+      font-family: var(--g-mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #eef2f6;
+      color: var(--g-ink-2);
+    }
+    .g-block-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .g-mini-btn {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--g-border-strong);
+      background: #ffffff;
+      color: var(--g-ink-2);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .g-mini-btn:hover {
+      border-color: var(--g-brand);
+      color: var(--g-brand);
+    }
+    .g-mini-btn.active {
+      background: var(--g-brand-soft);
+      border-color: var(--g-brand);
+      color: var(--g-brand);
+    }
+    .g-block-desc {
+      padding: 8px 16px;
+      font-size: 12px;
+      color: var(--g-ink-3);
+      background: #fcfdfe;
+      border-bottom: 1px dashed var(--g-border);
+    }
+    .g-block-stage {
+      padding: 15px 16px;
+      flex: 1;
+      background: #ffffff;
+    }
+    .g-code-view {
+      display: none;
+      margin: 0;
+      padding: 14px 16px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: var(--g-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+    }
+    .g-block-card.show-code .g-block-stage { display: none; }
+    .g-block-card.show-code .g-code-view { display: block; }
+
+    /* ---- Tab 2: 5 Realistic Agent Cases ---- */
+    .g-cases-layout {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .g-cases-layout { grid-template-columns: 1fr; }
+    }
+    .g-case-sidebar {
+      position: sticky;
+      top: 80px;
+      background: #ffffff;
+      border: 1px solid var(--g-border);
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: var(--g-shadow);
+    }
+    .g-case-nav-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--g-ink-3);
+      padding: 2px 6px 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .g-case-nav-item {
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 10px;
+      padding: 10px 11px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.14s ease;
+    }
+    .g-case-nav-item:last-child { margin-bottom: 0; }
+    .g-case-nav-item:hover {
+      background: #f8fafc;
+      border-color: var(--g-border);
+    }
+    .g-case-nav-item.active {
+      background: var(--g-brand-soft);
+      border-color: var(--g-brand-border);
+    }
+    .g-case-nav-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+    .g-case-nav-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--g-ink);
+    }
+    .g-case-nav-item.active .g-case-nav-name { color: var(--g-brand); }
+    .g-case-nav-preset {
+      font-family: var(--g-mono);
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #ffffff;
+      border: 1px solid var(--g-border);
+      color: var(--g-ink-3);
+    }
+    .g-case-nav-desc {
+      font-size: 11.5px;
+      color: var(--g-ink-3);
+      line-height: 1.45;
+    }
+
+    .g-chat-window {
+      background: #ffffff;
+      border: 1px solid var(--g-border);
+      border-radius: 14px;
+      box-shadow: var(--g-shadow);
+      overflow: hidden;
+    }
+    .g-chat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 18px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--g-border);
+    }
+    .g-chat-head-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .g-online-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+    .g-chat-body {
+      padding: 20px;
+      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .g-user-msg {
+      align-self: flex-end;
+      max-width: 82%;
+      background: var(--g-brand);
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 14px 14px 4px 14px;
+      font-size: 13px;
+      line-height: 1.55;
+      box-shadow: 0 2px 6px rgba(11, 122, 105, 0.2);
+    }
+    .g-ai-bubble {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid var(--g-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .g-ai-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--g-border);
+      font-size: 11.5px;
+      color: var(--g-ink-3);
+    }
+    .g-event-bar {
+      padding: 10px 18px;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-family: var(--g-mono);
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .g-event-bar-tag {
+      color: #34d399;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .g-event-bar-msg {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ---- Tab 3: Playground & SSE Streaming Simulator ---- */
+    .g-play-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .g-play-grid { grid-template-columns: 1fr; }
+    }
+    .g-play-card {
+      background: #ffffff;
+      border: 1px solid var(--g-border);
+      border-radius: 14px;
+      box-shadow: var(--g-shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .g-play-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 11px 15px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--g-border);
+    }
+    .g-play-controls {
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--g-border);
+      background: #fcfdfe;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .g-select {
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--g-border-strong);
+      background: #ffffff;
+      color: var(--g-ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .g-btn-primary {
+      height: 30px;
+      padding: 0 13px;
+      border-radius: 7px;
+      border: 1px solid var(--g-brand);
+      background: var(--g-brand);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .g-btn-primary:hover { background: var(--g-brand-hover); }
+    .g-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .g-btn-ghost {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: 1px solid var(--g-border-strong);
+      background: #ffffff;
+      color: var(--g-ink-2);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .g-btn-ghost:hover { border-color: var(--g-brand); color: var(--g-brand); }
+
+    .g-editor {
+      width: 100%;
+      min-height: 490px;
+      padding: 14px 15px;
+      border: none;
+      outline: none;
+      resize: vertical;
+      font-family: var(--g-mono);
+      font-size: 12.25px;
+      line-height: 1.62;
+      color: var(--g-ink);
+      background: #ffffff;
+    }
+    .g-preview-stage {
+      padding: 16px 18px;
+      min-height: 440px;
+      background: #f8fafc;
+    }
+    .g-preview-bubble {
+      background: #ffffff;
+      border: 1px solid var(--g-border);
+      border-radius: 13px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .g-sse-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: var(--g-ink-2);
+      border: 1px solid var(--g-border);
+    }
+    .g-sse-pill.is-live {
+      background: #f0fdfa;
+      color: #0f766e;
+      border-color: #99f6e4;
+    }
+    .g-sse-pill.is-done {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #a7f3d0;
+    }
+
+    .g-log-box {
+      padding: 10px 15px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: var(--g-mono);
+      font-size: 11.5px;
+      max-height: 120px;
+      overflow-y: auto;
+      border-top: 1px solid #1e293b;
+    }
+    .g-log-line { margin: 2px 0; }
+    .g-log-line .t { color: #94a3b8; margin-right: 6px; }
+    .g-log-line .a { color: #38bdf8; font-weight: 700; margin-right: 6px; }
+
+    /* ---- Toast Stack ---- */
+    .g-toast-stack {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .g-toast {
+      pointer-events: auto;
+      max-width: 390px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 12.5px;
+      line-height: 1.5;
+      box-shadow: var(--g-shadow-md);
+      border-left: 4px solid #10b981;
+      animation: gToastIn 0.2s ease;
+    }
+    .g-toast strong { color: #5eead4; margin-right: 5px; }
+    @keyframes gToastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <header class="g-topbar">
+    <div class="g-topbar-inner">
+      <div class="g-brand">
+        <div class="g-logo">DM</div>
+        <div>
+          <div class="g-brand-title">
+            <span>Dify 智能体消息样式库</span>
+            <span class="g-ver-pill" id="kit-version">v1.0.0</span>
+          </div>
+          <div class="g-brand-sub">10 大原子积木 · 4 套业务预设 · 零框架依赖 · 流式防闪烁 · .dm-root 强隔离</div>
+        </div>
+      </div>
+
+      <nav class="g-tabs" role="tablist">
+        <button class="g-tab-btn active" data-tab="catalog" role="tab">样式积木图鉴</button>
+        <button class="g-tab-btn" data-tab="cases" role="tab">智能体实战案例</button>
+        <button class="g-tab-btn" data-tab="playground" role="tab">实时演练与流式模拟</button>
+      </nav>
+
+      <div class="g-top-tools">
+        <div class="g-density-switch" title="切换全局展示密度">
+          <button class="g-density-btn active" data-density="default">标准主题</button>
+          <button class="g-density-btn" data-density="compact">紧凑主题</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="g-main">
+    <!-- ==================== TAB 1: 样式积木图鉴 ==================== -->
+    <section id="tab-catalog" class="g-panel active">
+      <div class="g-hero">
+        <div>
+          <h2>10 大原子样式积木图鉴</h2>
+          <p>覆盖结论横幅、折叠详报、研判四宫格、历史相似场景卡、可勾选清单、话术交付卡、语义分割栏、内联提示盒、思考时间轴与行内装饰器。点击右上角可切换查看 Dify Markdown 原文或复制提示词规范。</p>
+        </div>
+        <div class="g-filter-bar" id="catalog-filters">
+          <button class="g-chip-btn active" data-cat="all">全部 10 项</button>
+          <button class="g-chip-btn" data-cat="verdict">结论与指标</button>
+          <button class="g-chip-btn" data-cat="collapse">折叠与过程</button>
+          <button class="g-chip-btn" data-cat="interactive">交互与交付</button>
+          <button class="g-chip-btn" data-cat="semantic">语义与装饰</button>
+        </div>
+      </div>
+
+      <div class="g-block-grid" id="catalog-grid"></div>
+    </section>
+
+    <!-- ==================== TAB 2: 智能体实战案例 ==================== -->
+    <section id="tab-cases" class="g-panel">
+      <div class="g-hero">
+        <div>
+          <h2>5 大真实业务智能体对话气泡实战案例</h2>
+          <p>直接点击下方气泡中的「展开详情」「一键复制」「按此场景填写」「填入回单框」「提交预检」及复选框，实时观察事件委托回调与交互反馈。</p>
+        </div>
+        <div class="g-filter-bar">
+          <button class="g-chip-btn" id="btn-send-to-playground">将当前案例发送到「实时演练与流式模拟」→</button>
+        </div>
+      </div>
+
+      <div class="g-cases-layout">
+        <aside class="g-case-sidebar">
+          <div class="g-case-nav-title">选择实战对话案例 (5)</div>
+          <div id="case-nav-list"></div>
+        </aside>
+
+        <div class="g-chat-window">
+          <div class="g-chat-head">
+            <div class="g-chat-head-left">
+              <span class="g-online-dot"></span>
+              <strong id="case-title-display" style="font-size:14px;"></strong>
+              <span class="g-block-id" id="case-preset-display"></span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="g-mini-btn" id="btn-case-toggle-md">查看 Markdown 原文</button>
+              <button class="g-mini-btn" id="btn-case-copy-md">复制原文</button>
+            </div>
+          </div>
+
+          <div class="g-chat-body" id="case-chat-stage">
+            <div class="g-user-msg" id="case-user-msg"></div>
+            <div class="g-ai-bubble">
+              <div class="g-ai-meta">
+                <span id="case-agent-meta"></span>
+                <span>DifyMsgKit · 实时交互已绑定</span>
+              </div>
+              <div id="case-ai-render"></div>
+              <pre class="g-code-view" id="case-md-raw" style="border-radius:8px;margin-top:8px;"></pre>
+            </div>
+          </div>
+
+          <div class="g-event-bar">
+            <span class="g-event-bar-tag">▶ 最近交互回调</span>
+            <span class="g-event-bar-msg" id="case-last-event">等待交互：试试勾选清单、点「一键复制」或「按此场景填写」…</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 实时演练与流式模拟 ==================== -->
+    <section id="tab-playground" class="g-panel">
+      <div class="g-hero">
+        <div>
+          <h2>实时 Markdown 演练与 Dify SSE 流式吐字模拟</h2>
+          <p>支持自由编辑 Markdown、切换 Preset 与密度主题，点击「模拟 Dify SSE 流式吐字」可直观验证未闭合语法防闪烁与「完整审核报告」流式占位→结束后自动折叠收口效果。</p>
+        </div>
+      </div>
+
+      <div class="g-play-grid">
+        <div class="g-play-card">
+          <div class="g-play-head">
+            <strong style="font-size:13.5px;">Markdown 输入与推流控制</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <select class="g-select" id="play-sample-select" title="快速加载示例">
+                <option value="0">示例 1：审单助理 · 驳回场景</option>
+                <option value="1">示例 2：审单助理 · 通过+研判四宫格</option>
+                <option value="2">示例 3：基层引导 · 命中规则+相似场景</option>
+                <option value="3">示例 4：基层引导 · 缺字段阻断待补</option>
+                <option value="4">示例 5：知识库治理 · 优化方案与交付</option>
+                <option value="directive">示例 6：显式指令 &lt;!-- dm:... --&gt; 覆盖</option>
+              </select>
+              <select class="g-select" id="play-preset-select" title="选择业务预设">
+                <option value="order-audit">preset: order-audit（审单研判）</option>
+                <option value="field-guide">preset: field-guide（回单引导）</option>
+                <option value="kb-optimizer">preset: kb-optimizer（知识库优化）</option>
+                <option value="order-test">preset: order-test（工单测试）</option>
+                <option value="auto">preset: auto（全场景自动）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="g-play-controls">
+            <button class="g-btn-primary" id="btn-stream-start">▶ 模拟 Dify SSE 流式吐字</button>
+            <button class="g-btn-ghost" id="btn-stream-stop">⏹ 停止</button>
+            <button class="g-btn-ghost" id="btn-stream-instant">↺ 完整渲染</button>
+            <select class="g-select" id="play-speed-select" title="吐字速度">
+              <option value="16">高速 (16ms/块)</option>
+              <option value="38" selected>中速 (38ms/块)</option>
+              <option value="85">慢速 (85ms/块)</option>
+            </select>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#475569;cursor:pointer;">
+              <input type="checkbox" id="play-thought-toggle" checked />
+              <span>模拟前置思考过程</span>
+            </label>
+          </div>
+
+          <textarea class="g-editor" id="play-editor" spellcheck="false"></textarea>
+        </div>
+
+        <div class="g-play-card">
+          <div class="g-play-head">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong style="font-size:13.5px;">实时气泡渲染预览</strong>
+              <span class="g-sse-pill" id="play-sse-pill">静态预览</span>
+            </div>
+            <span style="font-size:11.5px;color:#64748b;" id="play-char-counter">0 字</span>
+          </div>
+
+          <div class="g-preview-stage">
+            <div class="g-preview-bubble" id="play-preview-host"></div>
+          </div>
+
+          <div class="g-log-box" id="play-event-log">
+            <div class="g-log-line"><span class="t">[ready]</span>交互事件日志将实时显示在此处…</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="g-toast-stack" id="toast-stack"></div>
+
+  <script src="../dist/dify-msg-kit.umd.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      const Kit = window.DifyMsgKit;
+      if (!Kit) {
+        alert("未加载到 dist/dify-msg-kit.umd.js，请先执行 npm run build。");
+        return;
+      }
+
+      document.getElementById("kit-version").textContent = "v" + Kit.VERSION;
+
+      let globalCompact = false;
+      let currentTab = "catalog";
+      let currentCatalogCat = "all";
+      let currentCaseIdx = 0;
+      let caseShowRaw = false;
+
+      /* ---- Toast Helper ---- */
+      function showToast(title, detail) {
+        const stack = document.getElementById("toast-stack");
+        const el = document.createElement("div");
+        el.className = "g-toast";
+        el.innerHTML =
+          "<strong>" + Kit.escapeHtml(title) + "</strong>" +
+          "<span>" + Kit.escapeHtml(detail || "") + "</span>";
+        stack.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.25s ease";
+          setTimeout(() => el.remove(), 260);
+        }, 2800);
+      }
+
+      function copyPlain(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast("已复制", label || "内容已复制到剪贴板"),
+            () => fallbackCopy(text, label)
+          );
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+      function fallbackCopy(text, label) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (_) {}
+        document.body.removeChild(ta);
+        showToast("已复制", label || "内容已复制到剪贴板");
+      }
+
+      /* ==================== 10 大原子积木图鉴数据 ==================== */
+      const BLOCK_CATALOG = [
+        {
+          num: 1,
+          id: "verdict-banner",
+          name: "状态结论摘要卡",
+          cat: "verdict",
+          wide: true,
+          desc: "支持绿通过 / 红驳回 / 蓝已触发 / 琥珀待补 / 灰未触发 5 种语义状态，自带彩色审核内容类型胶囊与精简摘要。",
+          preset: "order-audit",
+          markdown: [
+            "<!-- dm:verdict status=\"pass\" -->",
+            "### 审核结论（通过态）",
+            "- 审核结论：**通过**",
+            "- 审核内容类型：回单规范性、原因说明一致性、整改佐证材料",
+            "- 结论摘要：原因说明与采集冻结电量波动完全吻合，已附铭牌照片及用户签字确认单，准予通过。",
+            "",
+            "<!-- dm:verdict status=\"reject\" -->",
+            "### 审核结论（驳回态）",
+            "- 审核结论：**驳回**",
+            "- 审核内容类型：原因说明一致性、佐证材料缺失",
+            "- 结论摘要：回单仅写“现场正常”，未解释连续 2 个周期电量突增原因，且缺少表计铭牌照片。",
+            "",
+            "<!-- dm:verdict status=\"hit\" -->",
+            "### 问题描述情况（蓝·已触发）",
+            "- 规则触发结论：**已触发**第 1 条规则（换表后综合倍率未同步导致电量异常）",
+            "- 命中规则：规则1-倍率核查、高危电量波动",
+            "- 结论摘要：系统比对发现当前台账倍率 40 与采集终端回传倍率 80 不一致。",
+            "",
+            "<!-- dm:verdict status=\"pending\" -->",
+            "### 回单预检结果（琥珀·待补）",
+            "- 预检结果：**待补充**",
+            "- 预检维度：缺失字段、时限校验",
+            "- 结论摘要：缺少换表归档时间与退补电量金额，补充后方可提交正式审核。",
+            "",
+            "<!-- dm:verdict status=\"clear\" -->",
+            "### 问题描述情况（灰·未触发）",
+            "- 规则触发结论：**未触发**任何异常规则",
+            "- 涉及维度：基本电费校验、力调系数校验",
+            "- 结论摘要：该工单户号属于临时施工用电剔除白名单，不纳入本期异常考核。"
+          ].join("\n"),
+          promptSpec:
+            "### 审核结论\n- 审核结论：**驳回**（可选：通过 / 驳回 / 已触发 / 待补充 / 未触发）\n- 审核内容类型：回单规范性、原因说明一致性、整改佐证材料\n- 结论摘要：一句话说明核心结论与关键卡点（不超过 60 字）。"
+        },
+        {
+          num: 2,
+          id: "collapsible-report",
+          name: "可展开完整报告卡",
+          cat: "collapse",
+          desc: "默认折叠收起、标题栏自动提取维度胶囊与旋转箭头；支持流式生成中「正在生成分析详情…」占位，流结束后优雅收敛。",
+          preset: "order-audit",
+          customRender(compact) {
+            const mdDone = [
+              "### 完整审核报告",
+              "#### 1. 回单规范性",
+              "- 核查结论：**一致**",
+              "- 说明：工单描述包含核查时间、地点及关键表计示数。",
+              "#### 2. 佐证材料完整性",
+              "- 涉及字段：表计铭牌照片、用户签字确认单、台账变更单号",
+              "- 核查结论：**待补充**",
+              "- 冲突：当前附件仅上传 1 张远景表箱照片，无法辨识互感器变比铭牌。",
+              "#### 3. 核查明细表",
+              "| 核查项 | 规范要求 | 当前状态 |",
+              "| :--- | :--- | :---: |",
+              "| 原因说明 | 解释倍率突变根因 | **一致** |",
+              "| 佐证照片 | 清晰含铭牌参数 | **不一致** |"
+            ].join("\n");
+            const mdStream = [
+              "### 完整审核报告（流式推流态示例）",
+              "#### 1. 回单规范性",
+              "- 正在核对原因说明与历史用电曲线……"
+            ].join("\n");
+            return (
+              Kit.renderMessage(mdDone, { preset: "order-audit", compact }) +
+              '<div style="height:10px;"></div>' +
+              Kit.renderMessage(mdStream, { preset: "order-audit", isStreaming: true, showStreamingCaret: false, compact })
+            );
+          },
+          markdown: [
+            "### 完整审核报告",
+            "#### 1. 回单规范性",
+            "- 核查结论：**一致**",
+            "- 说明：工单描述包含核查时间、地点及关键表计示数。",
+            "#### 2. 佐证材料完整性",
+            "- 涉及字段：表计铭牌照片、用户签字确认单、台账变更单号",
+            "- 核查结论：**待补充**",
+            "- 冲突：当前附件仅上传 1 张远景表箱照片，无法辨识互感器变比铭牌。"
+          ].join("\n"),
+          promptSpec:
+            "### 完整审核报告\n#### 1. 回单规范性\n- 核查结论：**通过** / **不一致**\n- 说明：逐项列明核查依据。\n\n#### 2. 佐证材料完整性\n- 涉及字段：字段A、字段B\n- 核查结论：**待补充**"
+        },
+        {
+          num: 3,
+          id: "metric-grid",
+          name: "自适应 2/3/4 列结论网格",
+          cat: "verdict",
+          desc: "支持研判四宫格（有无异常 / 是否整改 / 问题分类 / 责任归属）语义自动配色，也支持任意 2/3/4 列通用业务指标卡。",
+          preset: "order-audit",
+          markdown: [
+            "### 研判结论",
+            "- 有无异常：有异常",
+            "- 是否需要整改：需要整改",
+            "- 问题分类：A_台账问题",
+            "- 责任归属：供电公司",
+            "",
+            "<!-- dm:metrics cols=\"3\" -->",
+            "### 回单质检指标",
+            "- 规范性评分：94 分——高于班组均值",
+            "- 响应时限：18 小时——符合 24h 要求",
+            "- 风险等级：低风险——可直接归档"
+          ].join("\n"),
+          promptSpec:
+            "### 研判结论\n- 有无异常：有异常 / 无异常\n- 是否需要整改：需要整改 / 无需整改 / 无法整改\n- 问题分类：A_台账问题 / B_时间问题 / C_系统问题 / D_第三方问题\n- 责任归属：供电公司 / 第三方 / 无责任"
+        },
+        {
+          num: 4,
+          id: "scenario-cards",
+          name: "历史相似场景卡片组",
+          cat: "interactive",
+          desc: "展示场景标题、关联规则胶囊及「问题情况 / 根因原因 / 处置措施」三行结构，点击「按此场景填写」触发 onAction('select-scenario', payload)。",
+          preset: "field-guide",
+          markdown: [
+            "### 历史相似场景参考",
+            "#### 场景 1：互感器轮换未同步更新台账倍率",
+            "- 关联规则：规则1-倍率一致性、规则2-电量突增监测",
+            "- 问题情况：换表后连续 2 个月抄见电量较均值翻倍，营销台账倍率仍为旧变比 40。",
+            "- 根因原因：装表接电班流程归档漏填新变比 80，造成营销与用采终端参数脱节。",
+            "- 处置措施：现场核对铭牌变比并拍照，走营销台账修正流程，按差错电量重算退补电费。",
+            "",
+            "#### 场景 2：用户新增产线导致阶梯电量跃升（正常波动）",
+            "- 关联规则：规则2-电量突增监测",
+            "- 问题情况：工业用户单月电量环比增长 135%，无表计换装及倍率变更记录。",
+            "- 根因原因：用户当月新投产 2 条注塑产线且延长夜班运行时间，属于正常负荷增长。",
+            "- 处置措施：获取用户加盖公章的产能扩增说明及现场负荷测试记录，回单说明无异常闭环。"
+          ].join("\n"),
+          promptSpec:
+            "### 历史相似场景参考\n#### 场景 1：场景简要标题\n- 关联规则：规则1、规则2\n- 问题情况：...\n- 根因原因：...\n- 处置措施：..."
+        },
+        {
+          num: 5,
+          id: "checklist-card",
+          name: "交互勾选清单卡",
+          cat: "interactive",
+          desc: "支持复选框交互勾选、必填/选填胶囊、划除反馈与动态进度条（如 已核实 1/4 → 全部完成 4/4），并回调 onAction('checklist-change')。",
+          preset: "field-guide",
+          markdown: [
+            "### 建议补充核实的信息",
+            "- [x] 【必填】核对营销 2.0 系统中最近一次换表归档时间与操作员。",
+            "- [ ] 【必填】现场拍摄互感器及表计铭牌清晰照片，确认实际综合倍率。",
+            "- [ ] 【必填】核实差错周期起止时间并测算应退补电量（kWh）。",
+            "- [ ] 【选填】与用户沟通确认近期是否存在增容或生产班次调整。"
+          ].join("\n"),
+          promptSpec:
+            "### 建议补充核实的信息\n- [ ] 【必填】具体核实动作 1\n- [ ] 【必填】具体核实动作 2\n- [ ] 【选填】可选核实项 3"
+        },
+        {
+          num: 6,
+          id: "draft-card",
+          name: "模板/话术交付卡",
+          cat: "interactive",
+          desc: "面向「一段话回单参考模板」「退回建议话术」，自动高亮待填占位符，右上角自带「一键复制」反馈，底部可扩展业务操作按钮。",
+          preset: "field-guide",
+          markdown: [
+            "### 一段话回单参考模板",
+            "经现场及系统核查，该户于 [请填写换表日期] 完成计量装置轮换，因归档环节未同步修正营销台账综合倍率（旧值 40、实测 [请填写实测倍率]）触发异常。现已发起台账变更修正并完成 [请填写退补电量] kWh 差错电费退补，附件已上传铭牌照片及用户确认单，问题整改闭环。",
+            "",
+            "<!-- dm:draft tone=\"danger\" badge=\"退回话术\" actions=\"copy,fill-reject\" -->",
+            "### 退回建议话术",
+            "本次回单原因说明过于笼统，未明确互感器换表时间与台账倍率差异根因，且缺少现场铭牌清晰照片。请核实变比参数、补传佐证照片及退补测算依据后重新提交。"
+          ].join("\n"),
+          promptSpec:
+            "### 一段话回单参考模板\n可直接复制提交的一段话标准回单，需人工填写处请用 [请填写xxx] 标出。"
+        },
+        {
+          num: 7,
+          id: "sem-section",
+          name: "通用语义分割栏目",
+          cat: "semantic",
+          desc: "继承并泛化工作台 chat-sem-block：图标 + 彩色徽章 + 渐变分隔线 + 正文，支持高亮面板变体（如暂未进入研判 / 案例总结）。",
+          preset: "order-test",
+          markdown: [
+            "### 暂未进入工单研判",
+            "当前工单缺少「换表归档时间」与「现场核查结论」，为避免误判已暂停自动研判。",
+            "",
+            "### 依据解读",
+            "依据《国网营销稽查监控管理规定》第十八条及《计量装置现场校验规程》，台账倍率与现场不一致应判定为 **A_台账问题**。",
+            "",
+            "### 案例总结",
+            "本案典型特征为「装表归档与台账变更脱节」，建议沉淀至《研判规则库》A类台账问题示例。"
+          ].join("\n"),
+          promptSpec:
+            "### 依据解读\n引用《制度文件名》说明分类与整改判定依据。\n\n### 案例总结\n一句话提炼可复用的规则边界或典型特征。"
+        },
+        {
+          num: 8,
+          id: "callout",
+          name: "内联高亮提示盒",
+          cat: "semantic",
+          desc: "红冲突 / 琥珀待确认 / 蓝建议 / 靛蓝提醒 4 色体系，支持独立块指令、GitHub 风格 > [!WARNING] 以及正文行内前缀自动提升。",
+          preset: "auto",
+          markdown: [
+            "<!-- dm:callout tone=\"conflict\" title=\"口径冲突\" -->",
+            "原回单填写“表计运行正常”，但采集系统显示该户连续 3 日冻结示数无变化，二者 **不一致**。",
+            "",
+            "<!-- dm:callout tone=\"question\" title=\"需要您确认\" -->",
+            "该户是否属于 2026 年 Q1 临时检修豁免清单？确认后将决定是否剔除异常。",
+            "",
+            "<!-- dm:callout tone=\"suggestion\" title=\"修改建议\" -->",
+            "建议在《分析规则库》第 2 条补充 `换表后30日内` 过渡期排除口径。",
+            "",
+            "<!-- dm:callout tone=\"tip\" title=\"补充提醒\" -->",
+            "退回整改工单需在 3 个工作日内完成二次复核，超期将自动计入月度质检扣分。"
+          ].join("\n"),
+          promptSpec:
+            "- 冲突：具体口径冲突或风险描述。\n- 待确认：需要人工拍板的事项。\n- 修改建议：可执行优化方案。\n- 补充提醒：操作时限或格式提示。"
+        },
+        {
+          num: 9,
+          id: "process-timeline",
+          name: "思考与工具执行过程折叠卡片",
+          cat: "collapse",
+          desc: "流式执行中展示脉冲绿点 + 旋转活跃步骤；生成完成后自动切换为绿色对勾与默认折叠摘要（点击可展开复盘每步链路）。",
+          preset: "order-audit",
+          customRender(compact) {
+            const liveMd = [
+              "> **① 受理核验｜已读取工单 20260415-0891 基本字段与回单附件清单。**",
+              "> **② 规则比对｜已检索《分析规则库》3 条判定条件，确认命中第 1 条倍率异常规则。**"
+            ].join("\n");
+            const doneHtml = Kit.renderMessage(
+              liveMd + "\n> **③ 生成结论｜已完成回单质量核查与退回话术草拟。**\n\n<!-- dm:callout tone=\"tip\" title=\"提示\" -->\n上方卡片已完成并自动折叠，点击标题栏可展开全部 3 步详情。",
+              { preset: "order-audit", isStreaming: false, compact }
+            );
+            const liveHtml = Kit.renderMessage(liveMd, {
+              preset: "order-audit",
+              isStreaming: true,
+              activeThought: "正在比对《研判规则库》历史相似案例并生成核查细节…",
+              showStreamingCaret: false,
+              compact
+            });
+            return liveHtml + '<div style="height:10px;"></div>' + doneHtml;
+          },
+          markdown: [
+            "> **① 受理核验｜已读取工单 20260415-0891 基本字段与回单附件清单。**",
+            "> **② 规则比对｜已检索《分析规则库》3 条判定条件，确认命中第 1 条倍率异常规则。**",
+            "> **③ 生成结论｜已完成回单质量核查与退回话术草拟。**"
+          ].join("\n"),
+          promptSpec:
+            "> **① 阶段名｜本步骤具体核验或工具调用进展说明。**\n> **② 阶段名｜下一步处理进展说明。**"
+        },
+        {
+          num: 10,
+          id: "citation-chips",
+          name: "行内装饰器与引用交付块",
+          cat: "semantic",
+          desc: "自动高亮《制度文件名》青绿胶囊、状态徽章（已触发/未触发/通过/驳回/一致/不一致）、字段名芯片与知识库更新交付摘要条。",
+          preset: "kb-optimizer",
+          markdown: [
+            "<!-- dm:citations title=\"制度引用与状态装饰示例\" -->",
+            "更新摘要：已将《分析规则库》第 2 条剔除口径与《国网营销稽查监控管理规定》同步对齐，并补充 3 个核心核查字段。",
+            "",
+            "- 参与字段：综合倍率、换表归档时间、冻结示数、退补电量",
+            "- 规则核验：依据《计量装置现场校验规程》，第 1 条规则 **已触发**，第 2 条规则 **未触发**；三方口径比对 **一致**，附件校验 **驳回**，复核后 **通过**，整体 **符合发布条件**。"
+          ].join("\n"),
+          promptSpec:
+            "正文中使用《制度文件名》自动渲染制度胶囊；使用 **已触发** / **未触发** / **通过** / **驳回** / **一致** / **不一致** 自动渲染状态徽章；使用「参与字段：字段A、字段B」自动渲染字段芯片。"
+        }
+      ];
+
+      /* ==================== 5 个真实感智能体实战案例 ==================== */
+      const AGENT_CASES = [
+        {
+          id: "audit-reject",
+          name: "① 审单助理 · 驳回场景",
+          preset: "order-audit",
+          agentLabel: "稽查审单研判助理 · order-audit",
+          desc: "驳回摘要简卡 + 默认折叠完整审核报告 + 一键复制退回建议话术",
+          userQuery: "请审核工单 GD-20260415-0318（某工业户电量突增异常），回单内容为：「经现场查看电表运行正常，用户近期生产负荷上升，申请归档。」",
+          markdown: [
+            "> **① 受理审单｜已提取工单 GD-20260415-0318 主题规则、近 6 个月冻结电量及回单附件列表。**",
+            "> **② 一致性核查｜比对发现该户 3 月 12 日存在互感器换表记录，回单未说明倍率变更情况。**",
+            "> **③ 生成退回方案｜已整理完整审核明细并草拟退回建议话术。**",
+            "",
+            "### 审核结论",
+            "- 审核结论：**驳回**",
+            "- 审核内容类型：原因说明一致性、台账核查完整性、整改佐证材料",
+            "- 结论摘要：回单仅称“电表正常、负荷上升”，回避了 3 月 12 日换表后倍率由 40 变为 80 未同步台账的核心异常，且缺少铭牌照片佐证，建议退回重办。",
+            "",
+            "### 完整审核报告",
+            "#### 1. 原因说明一致性核查",
+            "- 核查结论：**不一致**",
+            "- 参与字段：换表归档时间、营销台账倍率、采集终端变比、抄见电量",
+            "- 冲突：回单归因为“正常负荷上升”，但用采曲线显示 3 月 12 日换表次日起电量呈精确 2.0 倍阶跃，与负荷自然波动特征不符。",
+            "",
+            "#### 2. 佐证材料完整性核查",
+            "- 核查结论：**待补充**",
+            "- 说明：当前仅上传 1 张配电室远景照片，缺少互感器铭牌近照、台账参数核对截图及用户签字确认单。",
+            "",
+            "#### 3. 审核维度明细表",
+            "| 审核维度 | 核查结果 | 关键发现 |",
+            "| :--- | :---: | :--- |",
+            "| 原因说明一致性 | **不一致** | 未解释 3 月 12 日换表倍率翻倍事实 |",
+            "| 台账参数核对 | **驳回** | 营销倍率 40 与终端倍率 80 不符 |",
+            "| 整改闭环证明 | **待补充** | 缺铭牌照片与电费退补测算单 |",
+            "",
+            "### 退回建议话术",
+            "该工单审核不通过，予以退回。经系统核查，该户于 2026 年 3 月 12 日开展过互感器轮换，次日起电量呈整倍阶跃，当前营销台账综合倍率（40）与采集终端（80）不一致。请重新现场核实表计与互感器铭牌变比，补充清晰铭牌照片、台账倍率修正流程单号及差错电费退补测算说明后再次提交。"
+          ].join("\n")
+        },
+        {
+          id: "audit-pass-judge",
+          name: "② 审单助理 · 通过+研判四宫格",
+          preset: "order-audit",
+          agentLabel: "稽查审单研判助理 · order-audit",
+          desc: "通过简卡 + 折叠详报 + 研判四宫格（异常/整改/分类/责任）+ 折叠依据详情",
+          userQuery: "该户已完成二次回单：已上传清晰铭牌照片（实测综合倍率 80），营销台账变更单 BG-20260416-112 已归档，退补差错电量 14,280 kWh 并附用户盖章确认单。请复审并给出研判结论。",
+          markdown: [
+            "> **① 复核回单｜已核验二次上传的 3 份佐证附件与台账变更单 BG-20260416-112 归档状态。**",
+            "> **② 规则研判｜已匹配《研判规则库》A类台账问题与责任归属判定口径。**",
+            "",
+            "### 审核结论",
+            "- 审核结论：**通过**",
+            "- 审核内容类型：回单规范性、原因说明一致性、整改闭环佐证",
+            "- 结论摘要：原因定位准确、台账参数已修正归档、差错电费退补测算完整且用户签章齐全，复审通过并完成自动研判。",
+            "",
+            "### 完整审核报告",
+            "#### 1. 复核整改闭环情况",
+            "- 核查结论：**一致**",
+            "- 参与字段：综合倍率、台账变更单号、退补电量、用户确认单",
+            "- 说明：台账倍率已由 40 修正为 80，与采集终端一致；差错周期 3 月 12 日至 4 月 10 日退补电量 14,280 kWh 测算无误。",
+            "",
+            "#### 2. 佐证材料核验",
+            "- 核查结论：**通过**",
+            "- 说明：已查验互感器铭牌近照（400/5）、台账变更归档截图及加盖公章的《电费退补确认单》。",
+            "",
+            "### 研判结论",
+            "- 有无异常：有异常",
+            "- 是否需要整改：需要整改",
+            "- 问题分类：A_台账问题",
+            "- 责任归属：供电公司",
+            "",
+            "### 研判与依据详情",
+            "#### 1. 问题分类依据",
+            "- 依据《国网营销稽查监控管理规定》第三章第十四条及《计量台账精细化管理实施细则》，因装表接电归档疏漏导致营销系统倍率参数与现场实物不一致的，明确归类为 **A_台账问题**。",
+            "#### 2. 整改与责任认定依据",
+            "- 该异常直接造成 14,280 kWh 计费偏差，依据《供电营业规则》第八十一条必须完成台账纠偏与电费退补（**需要整改**）；问题发生于内部装表归档环节，责任主体认定为 **供电公司**。"
+          ].join("\n")
+        },
+        {
+          id: "guide-hit-scenarios",
+          name: "③ 基层引导 · 命中规则与回单模板",
+          preset: "field-guide",
+          agentLabel: "基层回单引导助理 · field-guide",
+          desc: "蓝已触发摘要 + 历史相似场景卡（可点回填）+ 可勾选核实清单 + 一段话回单交付卡",
+          userQuery: "收到一条「高供高计用户力调电费异常」稽查工单，户号 3201849921，系统提示连续 2 个月功率因数低于 0.90 且未计收力调电费，班组不知道怎么排查和写回单，请指导。",
+          markdown: [
+            "> **① 规则核验｜已匹配主题「力调电费执行异常」触发条件，确认命中第 1 条规则。**",
+            "> **② 场景检索｜已从历史闭环工单库召回 2 个高相似处理场景。**",
+            "",
+            "### 问题描述情况",
+            "- 规则触发结论：**已触发**规则 1（变压器容量 ≥ 160 kVA 执行 0.90 标准但力调标志未开启）",
+            "- 命中规则：规则1-力调标志漏配、高供高计电价校验",
+            "- 结论摘要：该户合同容量 630 kVA，近 2 月实测功率因数 0.82/0.84，但营销计费档案中「力调考核标志」被误设为“不考核”。",
+            "",
+            "### 历史相似场景参考",
+            "#### 场景 1：增容归档时力调考核标志漏选导致未计收",
+            "- 关联规则：规则1-力调标志漏配、规则3-增容档案核查",
+            "- 问题情况：用户由 100 kVA 增容至 630 kVA 后，连续 2 月未按 0.90 标准计收力调电费。",
+            "- 根因原因：业扩归档人员沿用原小容量模板，未同步将力调考核标准调整为 0.90。",
+            "- 处置措施：在营销 2.0 发起电价策略变更，修正力调标准为 0.90 并按差错月份追补力调电费。",
+            "",
+            "#### 场景 2：无功补偿电容故障导致功率因数偏低（档案无误）",
+            "- 关联规则：规则2-功率因数越限监测",
+            "- 问题情况：用户力调档案配置正确，但因无功补偿柜投切控制器损坏导致月均功率因数跌破 0.85。",
+            "- 根因原因：用户侧配电房无功补偿装置欠维护，属于客户设备运维问题。",
+            "- 处置措施：下发《功率因数偏低整改告知书》指导用户检修电容柜，附现场检测照片归档。",
+            "",
+            "### 建议补充核实的信息",
+            "- [x] 【必填】在营销 2.0 档案核查该户合同容量（630 kVA）与当前「力调考核标志」取值。",
+            "- [ ] 【必填】核查最近一次业扩增容或电价变更流程的归档时间与经办记录。",
+            "- [ ] 【必填】测算漏收月份应追补的力调电费金额并形成明细表。",
+            "- [ ] 【选填】现场查看用户配电房无功补偿柜运行状态，提醒用户提升功率因数至 0.90 以上。",
+            "",
+            "### 一段话回单参考模板",
+            "经系统档案及现场核查，户号 3201849921（合同容量 630 kVA）于 [请填写增容日期] 办理增容归档时，营销档案中「力调考核标志」未同步调整为 0.90 标准，导致 [请填写漏收月份] 未正常计收力调电费。现已发起电价策略变更流程（流程号：[请填写流程号]）修正为 0.90 考核标准，完成差错力调电费追补 [请填写追补金额] 元，并同步提醒用户检修无功补偿装置，附件已附变更截图及确认单，整改闭环。"
+          ].join("\n")
+        },
+        {
+          id: "guide-missing-fields",
+          name: "④ 基层引导 · 缺字段阻断待补",
+          preset: "field-guide",
+          agentLabel: "基层回单引导助理 · field-guide",
+          desc: "琥珀待补状态横幅 + 缺失字段勾选清单（带缺失/必填标）+ 补充提醒 Callout",
+          userQuery: "帮我预检一下这段回单能不能提交：「已联系用户核实，之前换过表，现在正常了，申请结单。」",
+          markdown: [
+            "### 回单预检结果",
+            "- 预检结果：**待补充**",
+            "- 预检维度：关键时间缺失、参数比对缺失、佐证附件缺失",
+            "- 结论摘要：当前草稿缺少 3 项审单必查核心信息，直接提交将被审单助理自动驳回，请先按下方清单逐项补全。",
+            "",
+            "### 待补充的工单信息",
+            "- [ ] 【缺失】具体换表日期与营销归档单号（需精确到日，用于界定差错起止周期）。",
+            "- [ ] 【缺失】换表前后实际综合倍率及台账核对结果（需说明是否一致、若不一致如何修正）。",
+            "- [ ] 【必填】差错电量退补测算结果及现场铭牌照片/用户确认单上传情况。",
+            "",
+            "### 补充提醒",
+            "勾选并补齐以上 3 项信息后，可直接将补充内容发给我，我将为您一键组装符合《营销稽查回单规范》的一段话标准回单。"
+          ].join("\n")
+        },
+        {
+          id: "kb-opt-delivery",
+          name: "⑤ 知识库治理 · 优化方案与交付",
+          preset: "kb-optimizer",
+          agentLabel: "知识库优化助理 · kb-optimizer",
+          desc: "工作台全套语义栏 + 《制度》胶囊 + 冲突/建议提示盒 + 更新摘要条 + 可折叠知识库代码块",
+          userQuery: "基于刚才那个“换表未同步倍率”案例，帮我检查《分析规则库》有没有口径缺口，并输出优化后的知识库内容。",
+          markdown: [
+            "> **① 现状盘点｜已读取主题「电量突增异常监测」的四库全文，定位到第 1 条规则存在过渡期口径空白。**",
+            "> **② 依据核对｜已对照《国网营销稽查监控管理规定》与《计量装置现场校验规程》校验修订边界。**",
+            "",
+            "### 整体结论",
+            "当前《分析规则库》第 1 条规则仅监控“月电量环比增长 ≥ 100%”，未区分「换表倍率未同步」与「用户合法增容」，导致现场排查定位偏慢，建议补充变比交叉核验条件。",
+            "",
+            "### 存在的问题",
+            "- 冲突：现有规则未引入 `换表归档时间` 与 `采集终端变比` 比对，容易把正常增容工单与台账错配混在同一队列。",
+            "- 风险：缺少“换表后 7 日内待归档在途流程”排除口径，月初易产生误报。",
+            "",
+            "### 优化方案",
+            "- 修改建议：在第 1 条规则中新增「营销台账倍率 ≠ 采集终端变比」强特征判定，并增加在途换表流程剔除条件。",
+            "- 参与字段：综合倍率、采集终端变比、换表归档时间、在途流程状态",
+            "",
+            "### 依据解读",
+            "依据《国网营销稽查监控管理规定》第十四条及《计量装置现场校验规程》，台账倍率与终端变比交叉核验属于前置必查项，逻辑一致性评测 **符合发布条件**。",
+            "",
+            "### 需要您确认",
+            "1. “在途换表流程”豁免窗口期按 **7 个自然日** 还是 **15 个自然日** 执行？",
+            "",
+            "### 更新后的内容",
+            "更新摘要：已完成《分析规则库》第 1 条规则补充变比交叉比对与在途换表剔除条件，可直接审阅同步。",
+            "",
+            "#### 《分析规则库》",
+            "```markdown",
+            "## 上游筛选前提",
+            "- 适用对象：高压专变及大工业计量点，近 2 个周期抄见电量有效。",
+            "- 全局剔除范围：存在未超期在途换表流程（归档等待 ≤ 7 个自然日）的户号暂不触发。",
+            "",
+            "## 第 1 条规则：换表后综合倍率未同步导致电量异常",
+            "- 参与字段：综合倍率、采集终端变比、换表归档时间、抄见电量",
+            "- 当前执行条件：月度抄见电量环比波动 ≥ 80%，且营销台账综合倍率与采集终端回传变比不一致。",
+            "- 例外情形：已完成合法增容且台账变比与现场铭牌完全一致的正常负荷增长予以剔除。",
+            "- 出处说明：依据《国网营销稽查监控管理规定》第十四条补充。",
+            "```"
+          ].join("\n")
+        }
+      ];
+
+      const DIRECTIVE_PLAYGROUND_SAMPLE = [
+        "<!-- dm:verdict status=\"pending\" tags=\"显式指令演示,自定义标签,多态覆盖\" badge=\"人工复核中\" -->",
+        "### 自定义指令演示结论",
+        "通过 `<!-- dm:verdict ... -->` 可在任意标题上显式覆盖状态色调、徽章文案与彩色胶囊。",
+        "",
+        "<!-- dm:collapse open=\"false\" title=\"默认折叠的风险明细（流式期间显示生成中）\" -->",
+        "### 详细核查记录",
+        "#### 1. 字段完整性",
+        "- 参与字段：户号、综合倍率、换表日期、佐证照片",
+        "- 核查结论：**一致**",
+        "#### 2. 合规引用",
+        "- 依据《国网营销稽查监控管理规定》，本项校验 **通过**。",
+        "",
+        "<!-- dm:draft badge=\"自定义模板\" actions=\"copy,fill-draft,precheck-draft\" -->",
+        "### 可操作交付模板",
+        "经核查，工单 [请填写工单号] 已依据《计量装置现场校验规程》完成参数修正，现申请复核归档。"
+      ].join("\n");
+
+      /* ==================== Render Tab 1: Catalog ==================== */
+      function renderCatalog() {
+        const grid = document.getElementById("catalog-grid");
+        const items = BLOCK_CATALOG.filter((b) => currentCatalogCat === "all" || b.cat === currentCatalogCat);
+        grid.innerHTML = items
+          .map((item) => {
+            const previewHtml = item.customRender
+              ? item.customRender(globalCompact)
+              : Kit.renderMessage(item.markdown, {
+                  preset: item.preset,
+                  compact: globalCompact
+                });
+            return (
+              '<article class="g-block-card' + (item.wide ? " is-wide" : "") + '" data-card-id="' + item.id + '">' +
+                '<div class="g-block-card-head">' +
+                  '<div class="g-block-meta">' +
+                    '<span class="g-block-num">' + item.num + "</span>" +
+                    '<span class="g-block-name">' + Kit.escapeHtml(item.name) + "</span>" +
+                    '<code class="g-block-id">' + Kit.escapeHtml(item.id) + "</code>" +
+                  "</div>" +
+                  '<div class="g-block-tools">' +
+                    '<button class="g-mini-btn active" data-card-mode="preview">效果预览</button>' +
+                    '<button class="g-mini-btn" data-card-mode="code">Dify Markdown 原文</button>' +
+                    '<button class="g-mini-btn" data-copy-prompt="' + item.id + '">复制提示词规范</button>' +
+                  "</div>" +
+                "</div>" +
+                '<div class="g-block-desc">' + Kit.escapeHtml(item.desc) + "</div>" +
+                '<div class="g-block-stage">' + previewHtml + "</div>" +
+                '<pre class="g-code-view">' + Kit.escapeHtml(item.markdown) + "</pre>" +
+              "</article>"
+            );
+          })
+          .join("");
+      }
+
+      const catalogGridEl = document.getElementById("catalog-grid");
+      Kit.bindInteractions(catalogGridEl, {
+        onAction(action, payload) {
+          if (action === "copy") {
+            showToast("一键复制成功", "已复制《" + (payload.title || "话术") + "》(" + (payload.text || "").length + " 字)");
+          } else if (action === "select-scenario") {
+            showToast("触发 select-scenario 回调", "已选场景「" + payload.title + "」→ 可自动回填表单");
+          } else if (action === "checklist-change") {
+            showToast("清单勾选更新", payload.title + "：" + payload.checkedCount + "/" + payload.totalCount + (payload.completed ? "（全部完成）" : ""));
+          } else if (action !== "toggle") {
+            showToast("触发业务动作: " + action, "来源卡片「" + (payload.title || "") + "」");
+          }
+        }
+      });
+
+      catalogGridEl.addEventListener("click", (ev) => {
+        const modeBtn = ev.target.closest("[data-card-mode]");
+        if (modeBtn) {
+          const card = modeBtn.closest(".g-block-card");
+          const mode = modeBtn.getAttribute("data-card-mode");
+          card.classList.toggle("show-code", mode === "code");
+          card.querySelectorAll("[data-card-mode]").forEach((b) => {
+            b.classList.toggle("active", b === modeBtn);
+          });
+          return;
+        }
+        const copyBtn = ev.target.closest("[data-copy-prompt]");
+        if (copyBtn) {
+          const id = copyBtn.getAttribute("data-copy-prompt");
+          const item = BLOCK_CATALOG.find((b) => b.id === id);
+          if (item) copyPlain(item.promptSpec, "已复制「" + item.name + "」Dify 提示词输出规范");
+        }
+      });
+
+      document.getElementById("catalog-filters").addEventListener("click", (ev) => {
+        const btn = ev.target.closest("[data-cat]");
+        if (!btn) return;
+        currentCatalogCat = btn.getAttribute("data-cat");
+        document.querySelectorAll("#catalog-filters .g-chip-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderCatalog();
+      });
+
+      /* ==================== Render Tab 2: 5 Realistic Cases ==================== */
+      function renderCaseSidebar() {
+        const listEl = document.getElementById("case-nav-list");
+        listEl.innerHTML = AGENT_CASES.map((c, idx) => {
+          return (
+            '<button type="button" class="g-case-nav-item' + (idx === currentCaseIdx ? " active" : "") + '" data-case-idx="' + idx + '">' +
+              '<div class="g-case-nav-top">' +
+                '<span class="g-case-nav-name">' + Kit.escapeHtml(c.name) + "</span>" +
+                '<span class="g-case-nav-preset">' + Kit.escapeHtml(c.preset) + "</span>" +
+              "</div>" +
+              '<div class="g-case-nav-desc">' + Kit.escapeHtml(c.desc) + "</div>" +
+            "</button>"
+          );
+        }).join("");
+      }
+
+      function renderActiveCase() {
+        const c = AGENT_CASES[currentCaseIdx];
+        document.getElementById("case-title-display").textContent = c.name;
+        document.getElementById("case-preset-display").textContent = "preset: " + c.preset;
+        document.getElementById("case-user-msg").textContent = c.userQuery;
+        document.getElementById("case-agent-meta").textContent = c.agentLabel;
+
+        const renderEl = document.getElementById("case-ai-render");
+        const rawEl = document.getElementById("case-md-raw");
+        renderEl.innerHTML = Kit.renderMessage(c.markdown, {
+          preset: c.preset,
+          compact: globalCompact
+        });
+        rawEl.textContent = c.markdown;
+        rawEl.style.display = caseShowRaw ? "block" : "none";
+        document.getElementById("btn-case-toggle-md").classList.toggle("active", caseShowRaw);
+      }
+
+      document.getElementById("case-nav-list").addEventListener("click", (ev) => {
+        const btn = ev.target.closest("[data-case-idx]");
+        if (!btn) return;
+        currentCaseIdx = Number(btn.getAttribute("data-case-idx"));
+        caseShowRaw = false;
+        renderCaseSidebar();
+        renderActiveCase();
+      });
+
+      document.getElementById("btn-case-toggle-md").addEventListener("click", () => {
+        caseShowRaw = !caseShowRaw;
+        renderActiveCase();
+      });
+
+      document.getElementById("btn-case-copy-md").addEventListener("click", () => {
+        const c = AGENT_CASES[currentCaseIdx];
+        copyPlain(c.markdown, "已复制案例「" + c.name + "」Markdown 原文");
+      });
+
+      Kit.bindInteractions(document.getElementById("case-ai-render"), {
+        onAction(action, payload) {
+          const summary = action + " -> " + JSON.stringify(payload).slice(0, 120);
+          document.getElementById("case-last-event").textContent = summary;
+          if (action === "copy") {
+            showToast("已复制话术内容", "共 " + (payload.text || "").length + " 字，可直接粘贴使用");
+          } else if (action === "select-scenario") {
+            showToast("按历史场景填写", "已选中「" + payload.title + "」：根因与处置措施已就绪");
+          } else if (action === "checklist-change") {
+            showToast("核实清单更新", payload.title + "：" + payload.checkedCount + "/" + payload.totalCount + (payload.completed ? " ✓ 全部完成" : ""));
+          } else if (action === "fill-draft") {
+            showToast("填入回单框", "已将「" + payload.title + "」写入基层回单输入框");
+          } else if (action === "precheck-draft") {
+            showToast("提交回单预检", "正在将当前草稿发送给回单预检节点…");
+          } else if (action === "fill-reject") {
+            showToast("填入退回意见", "已自动填充退回审批意见框");
+          } else if (action === "toggle") {
+            showToast(payload.open ? "已展开详报" : "已收起详报", payload.title || payload.block);
+          }
+        }
+      });
+
+      /* ==================== Tab 3: Playground & SSE Streaming Simulator ==================== */
+      const editorEl = document.getElementById("play-editor");
+      const presetSelect = document.getElementById("play-preset-select");
+      const sampleSelect = document.getElementById("play-sample-select");
+      const speedSelect = document.getElementById("play-speed-select");
+      const thoughtToggle = document.getElementById("play-thought-toggle");
+      const previewHost = document.getElementById("play-preview-host");
+      const ssePill = document.getElementById("play-sse-pill");
+      const charCounter = document.getElementById("play-char-counter");
+      const playLogBox = document.getElementById("play-event-log");
+      const btnStreamStart = document.getElementById("btn-stream-start");
+
+      let streamTimer = null;
+
+      function appendPlayLog(action, payload) {
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8);
+        const line = document.createElement("div");
+        line.className = "g-log-line";
+        line.innerHTML =
+          '<span class="t">[' + ts + "]</span>" +
+          '<span class="a">' + Kit.escapeHtml(action) + "</span>" +
+          "<span>" + Kit.escapeHtml(JSON.stringify(payload).slice(0, 140)) + "</span>";
+        playLogBox.prepend(line);
+        while (playLogBox.children.length > 20) playLogBox.lastChild.remove();
+      }
+
+      Kit.bindInteractions(previewHost, {
+        onAction(action, payload) {
+          appendPlayLog(action, payload);
+          if (action !== "toggle") {
+            showToast("演练区交互: " + action, payload.title || (payload.checkedCount != null ? payload.checkedCount + "/" + payload.totalCount : "回调触发"));
+          }
+        }
+      });
+
+      function stopStream(markDone) {
+        if (streamTimer) {
+          clearInterval(streamTimer);
+          streamTimer = null;
+        }
+        btnStreamStart.disabled = false;
+        if (markDone) {
+          ssePill.className = "g-sse-pill is-done";
+          ssePill.textContent = "流式生成完成";
+        }
+      }
+
+      function renderPlayground(text, isStreaming, activeThought) {
+        const src = text != null ? text : editorEl.value;
+        previewHost.innerHTML = Kit.renderMessage(src, {
+          preset: presetSelect.value,
+          isStreaming: Boolean(isStreaming),
+          activeThought: activeThought || "",
+          compact: globalCompact
+        });
+        charCounter.textContent = src.length + " 字";
+      }
+
+      function loadPlaygroundSample(val) {
+        stopStream(false);
+        if (val === "directive") {
+          editorEl.value = DIRECTIVE_PLAYGROUND_SAMPLE;
+          presetSelect.value = "auto";
+        } else {
+          const c = AGENT_CASES[Number(val)] || AGENT_CASES[0];
+          editorEl.value = c.markdown;
+          presetSelect.value = c.preset;
+        }
+        ssePill.className = "g-sse-pill";
+        ssePill.textContent = "静态预览";
+        renderPlayground(editorEl.value, false, "");
+      }
+
+      sampleSelect.addEventListener("change", () => loadPlaygroundSample(sampleSelect.value));
+      presetSelect.addEventListener("change", () => {
+        stopStream(false);
+        renderPlayground(editorEl.value, false, "");
+      });
+      editorEl.addEventListener("input", () => {
+        stopStream(false);
+        ssePill.className = "g-sse-pill";
+        ssePill.textContent = "实时编辑";
+        renderPlayground(editorEl.value, false, "");
+      });
+
+      btnStreamStart.addEventListener("click", () => {
+        stopStream(false);
+        const fullText = editorEl.value;
+        if (!fullText.trim()) return;
+
+        const intervalMs = Number(speedSelect.value) || 38;
+        const simThought = thoughtToggle.checked;
+        let cursor = 0;
+        let warmupTicks = simThought ? 14 : 0;
+
+        btnStreamStart.disabled = true;
+        ssePill.className = "g-sse-pill is-live";
+        ssePill.textContent = "SSE 推流中…";
+        appendPlayLog("sse:start", { preset: presetSelect.value, totalChars: fullText.length });
+
+        const thoughts = [
+          "正在解析输入工单关键字段…",
+          "正在检索关联《分析规则库》与《研判规则库》…",
+          "正在组织结构化输出…"
+        ];
+
+        streamTimer = setInterval(() => {
+          if (warmupTicks > 0) {
+            const tIdx = Math.min(thoughts.length - 1, Math.floor((14 - warmupTicks) / 5));
+            renderPlayground("", true, thoughts[tIdx]);
+            warmupTicks--;
+            return;
+          }
+
+          // Stream in realistic variable chunks (8..18 chars)
+          const step = Math.max(8, Math.min(18, Math.ceil(fullText.length / 85)));
+          cursor = Math.min(fullText.length, cursor + step);
+          const slice = fullText.slice(0, cursor);
+          const stillStreaming = cursor < fullText.length;
+
+          renderPlayground(slice, stillStreaming, "");
+
+          if (!stillStreaming) {
+            stopStream(true);
+            appendPlayLog("sse:done", { preset: presetSelect.value, renderedChars: fullText.length });
+            showToast("SSE 推流结束", "折叠报告与过程时间轴已自动优雅收口！");
+          }
+        }, intervalMs);
+      });
+
+      document.getElementById("btn-stream-stop").addEventListener("click", () => {
+        stopStream(false);
+        ssePill.className = "g-sse-pill";
+        ssePill.textContent = "已暂停";
+      });
+
+      document.getElementById("btn-stream-instant").addEventListener("click", () => {
+        stopStream(true);
+        renderPlayground(editorEl.value, false, "");
+      });
+
+      document.getElementById("btn-send-to-playground").addEventListener("click", () => {
+        sampleSelect.value = String(currentCaseIdx);
+        loadPlaygroundSample(String(currentCaseIdx));
+        switchTab("playground");
+        showToast("已载入演练区", "点击「模拟 Dify SSE 流式吐字」即可观看逐字渲染与折叠收口效果");
+      });
+
+      /* ==================== Global Tabs & Density Switch ==================== */
+      function switchTab(tabName) {
+        currentTab = tabName;
+        document.querySelectorAll(".g-tab-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-tab") === tabName);
+        });
+        document.querySelectorAll(".g-panel").forEach((p) => {
+          p.classList.toggle("active", p.id === "tab-" + tabName);
+        });
+      }
+
+      document.querySelectorAll(".g-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+      });
+
+      document.querySelectorAll(".g-density-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          globalCompact = btn.getAttribute("data-density") === "compact";
+          document.querySelectorAll(".g-density-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          renderCatalog();
+          renderActiveCase();
+          if (!streamTimer) renderPlayground(editorEl.value, false, "");
+          showToast("主题切换", globalCompact ? "已切换为「紧凑主题 (.dm-compact)」" : "已切换为「标准主题」");
+        });
+      });
+
+      /* ---- Initial Boot ---- */
+      renderCatalog();
+      renderCaseSidebar();
+      renderActiveCase();
+      loadPlaygroundSample("0");
+    })();
+  </script>
+</body>
+</html>

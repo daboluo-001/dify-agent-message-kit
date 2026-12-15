@@ -1,0 +1,173 @@
+/* ==========================================================================
+   dify-agent-message-kit · Design Tokens (tokens.css)
+   Scoped strictly to .dm-root to guarantee zero leakage into host pages.
+   Enterprise Light Palette inspired by State Grid / Modern SaaS Workbench.
+   Compatible with Chrome 75+ (no :has(), no aspect-ratio, no inset shorthand).
+   ========================================================================== */
+
+.dm-root {
+  /* ---- Typography ---- */
+  --dm-font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --dm-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+
+  --dm-text-xs: 11px;
+  --dm-text-sm: 12px;
+  --dm-text-base: 13px;
+  --dm-text-md: 13.5px;
+  --dm-text-lg: 14.5px;
+  --dm-line-height: 1.62;
+  --dm-line-height-tight: 1.42;
+
+  /* ---- Surfaces & Borders ---- */
+  --dm-bg-surface: #ffffff;
+  --dm-bg-subtle: #f8fafc;
+  --dm-bg-muted: #f1f5f9;
+  --dm-bg-hover: #eef2f6;
+
+  --dm-border: #e2e8f0;
+  --dm-border-subtle: #eef2f6;
+  --dm-border-strong: #cbd5e1;
+
+  /* ---- Ink Colors ---- */
+  --dm-text-primary: #0f172a;
+  --dm-text-secondary: #334155;
+  --dm-text-muted: #64748b;
+  --dm-text-subtle: #94a3b8;
+
+  /* ---- Semantic Color Scales ---- */
+  /* Brand (Enterprise Teal-Green) */
+  --dm-color-brand: #0b7a69;
+  --dm-color-brand-hover: #086355;
+  --dm-color-brand-soft: #ecfdf5;
+  --dm-color-brand-tint: rgba(11, 122, 105, 0.08);
+  --dm-color-brand-border: #99f6e4;
+
+  /* Success (Emerald) */
+  --dm-color-success: #059669;
+  --dm-color-success-dark: #047857;
+  --dm-color-success-soft: #ecfdf5;
+  --dm-color-success-border: #a7f3d0;
+
+  /* Danger (Crimson / Rose) */
+  --dm-color-danger: #dc2626;
+  --dm-color-danger-dark: #b91c1c;
+  --dm-color-danger-soft: #fef2f2;
+  --dm-color-danger-border: #fecaca;
+
+  /* Warning (Amber) */
+  --dm-color-warning: #d97706;
+  --dm-color-warning-dark: #b45309;
+  --dm-color-warning-soft: #fffbeb;
+  --dm-color-warning-border: #fde68a;
+
+  /* Orange (Secondary Amber / Third-party) */
+  --dm-color-orange: #ea580c;
+  --dm-color-orange-dark: #c2410c;
+  --dm-color-orange-soft: #fff7ed;
+  --dm-color-orange-border: #fed7aa;
+
+  /* Info (Sky / Blue) */
+  --dm-color-info: #0284c7;
+  --dm-color-info-dark: #0369a1;
+  --dm-color-info-soft: #f0f9ff;
+  --dm-color-info-border: #bae6fd;
+
+  /* Blue (Primary Action / Remediation) */
+  --dm-color-blue: #2563eb;
+  --dm-color-blue-dark: #1d4ed8;
+  --dm-color-blue-soft: #eff6ff;
+  --dm-color-blue-border: #bfdbfe;
+
+  /* Indigo (Rules / Tips / Handoff) */
+  --dm-color-indigo: #4f46e5;
+  --dm-color-indigo-dark: #4338ca;
+  --dm-color-indigo-soft: #eef2ff;
+  --dm-color-indigo-border: #c7d2fe;
+
+  /* Teal (Evidence / Citations / Streaming) */
+  --dm-color-teal: #0d9488;
+  --dm-color-teal-dark: #0f766e;
+  --dm-color-teal-soft: #f0fdfa;
+  --dm-color-teal-border: #99f6e4;
+
+  /* Cyan (Consistency Analysis) */
+  --dm-color-cyan: #0891b2;
+  --dm-color-cyan-dark: #0e7490;
+  --dm-color-cyan-soft: #ecfeff;
+  --dm-color-cyan-border: #a5f3fc;
+
+  /* Violet (Platform / Third-party / Special) */
+  --dm-color-violet: #7c3aed;
+  --dm-color-violet-dark: #6d28d9;
+  --dm-color-violet-soft: #f5f3ff;
+  --dm-color-violet-border: #ddd6fe;
+
+  /* Slate (Neutral / Clear / Untriggered) */
+  --dm-color-slate: #475569;
+  --dm-color-slate-dark: #334155;
+  --dm-color-slate-soft: #f8fafc;
+  --dm-color-slate-border: #cbd5e1;
+
+  /* ---- Spacing Scale ---- */
+  --dm-space-1: 4px;
+  --dm-space-2: 8px;
+  --dm-space-3: 12px;
+  --dm-space-4: 16px;
+  --dm-space-5: 20px;
+  --dm-stack-gap: 14px;
+  --dm-card-pad-y: 11px;
+  --dm-card-pad-x: 14px;
+
+  /* ---- Radii ---- */
+  --dm-radius-xs: 4px;
+  --dm-radius-sm: 6px;
+  --dm-radius-md: 9px;
+  --dm-radius-lg: 12px;
+  --dm-radius-pill: 999px;
+
+  /* ---- Elevation & Motion ---- */
+  --dm-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --dm-shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --dm-shadow-md: 0 6px 16px rgba(15, 23, 42, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
+  --dm-transition: 0.16s ease;
+
+  /* ---- Base Scoped Reset ---- */
+  font-family: var(--dm-font-sans);
+  font-size: var(--dm-text-base);
+  line-height: var(--dm-line-height);
+  color: var(--dm-text-primary);
+  word-break: break-word;
+  -webkit-font-smoothing: antialiased;
+  box-sizing: border-box;
+}
+
+.dm-root *,
+.dm-root *::before,
+.dm-root *::after {
+  box-sizing: border-box;
+}
+
+/* ---- Compact Density Theme (.dm-root.dm-compact) ---- */
+.dm-root.dm-compact {
+  --dm-text-xs: 10.5px;
+  --dm-text-sm: 11.5px;
+  --dm-text-base: 12.25px;
+  --dm-text-md: 12.75px;
+  --dm-text-lg: 13.5px;
+  --dm-line-height: 1.52;
+  --dm-line-height-tight: 1.36;
+
+  --dm-space-1: 3px;
+  --dm-space-2: 6px;
+  --dm-space-3: 9px;
+  --dm-space-4: 12px;
+  --dm-space-5: 16px;
+  --dm-stack-gap: 10px;
+  --dm-card-pad-y: 8px;
+  --dm-card-pad-x: 11px;
+
+  --dm-radius-md: 7px;
+  --dm-radius-lg: 10px;
+}

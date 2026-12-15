@@ -1,0 +1,51 @@
+{
+  "name": "dify-agent-message-kit",
+  "version": "1.0.0",
+  "description": "Zero-dependency streaming-safe message styling & rendering kit for Dify AI Agents, with 10 atomic UI blocks, 4 domain presets, interactive event delegation, and Vue 3 adapter.",
+  "type": "module",
+  "main": "./dist/dify-msg-kit.umd.js",
+  "module": "./dist/dify-msg-kit.esm.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js",
+      "require": "./dist/dify-msg-kit.umd.js"
+    },
+    "./vue3": {
+      "types": "./types/index.d.ts",
+      "import": "./src/adapters/vue3.js"
+    },
+    "./styles": "./dist/dify-msg-kit.css",
+    "./styles/tokens.css": "./src/styles/tokens.css",
+    "./styles/components.css": "./src/styles/components.css",
+    "./dist/dify-msg-kit.css": "./dist/dify-msg-kit.css",
+    "./dist/dify-msg-kit.umd.js": "./dist/dify-msg-kit.umd.js",
+    "./dist/dify-msg-kit.esm.js": "./dist/dify-msg-kit.esm.js"
+  },
+  "files": [
+    "src",
+    "dist",
+    "types",
+    "docs",
+    "demo",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/kit.test.mjs",
+    "verify": "node scripts/build.mjs && node --test tests/kit.test.mjs"
+  },
+  "keywords": [
+    "dify",
+    "agent",
+    "streaming",
+    "markdown",
+    "chat-ui",
+    "message-renderer",
+    "vue3",
+    "zero-dependency"
+  ],
+  "license": "MIT"
+}
