@@ -1,6 +1,6 @@
 {
   "name": "dify-agent-message-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Zero-dependency streaming-safe message styling & rendering kit for Dify AI Agents, with 10 atomic UI blocks, 4 domain presets, interactive event delegation, and Vue 3 adapter.",
   "type": "module",
   "main": "./dist/dify-msg-kit.umd.js",

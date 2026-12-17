@@ -25,8 +25,8 @@ function detectStatusFromText(rawText, sectionTitle) {
   const isPrecheck = /预检/.test(title);
 
   // Order matters: check explicit negative/untriggered forms before positive substrings!
-  if (/不通过|审核不通过|预检不通过|驳回|退回|不符合|未通过/.test(plain)) {
-    const label = /预检不通过/.test(plain) || isPrecheck
+  if (/不通过|审核不通过|预检不通过|驳回|退回|不符合|未通过|建议修改|需修改|修改后再提交/.test(plain)) {
+    const label = /预检不通过|建议修改|修改后再提交/.test(plain) || isPrecheck
       ? "预检不通过"
       : /建议退回|退回/.test(plain) && !/驳回/.test(plain)
         ? "建议退回"
@@ -84,9 +84,9 @@ function parseVerdictBody(bodyText, sectionTitle, props) {
     if (!t) continue;
     const stripped = t.replace(/^[-*•]\s+/, "").trim();
 
-    // 1. Status line: 审核结论：驳回 / 回单预检结果：通过 / 规则触发结论：已触发...
+    // 1. Status line: 是否通过：通过/驳回 / 审核结论：驳回 / 回单预检结果：通过 / 规则触发结论：已触发...
     const statusM =
-      /^(?:\*\*)?(?:审核结论|审核结果|审单结论|回单预检结果|预检结论|预检结果|(?:更新后的)?规则触发结论|触发结论|当前状态|判定状态|结论状态)(?:\*\*)?\s*[：:]\s*(.+)$/.exec(
+      /^(?:\*\*)?(?:是否通过|审核是否通过|是否过审|审核结论|审核结果|审单结论|回单预检结果|预检结论|预检结果|(?:更新后的)?规则触发结论|触发结论|当前状态|判定状态|结论状态)(?:\*\*)?\s*[：:]\s*(.+)$/.exec(
         stripped
       );
     if (statusM && explicitStatusLineIdx === -1) {
@@ -202,6 +202,20 @@ export function renderVerdictBannerBlock(section, ctx) {
       "</div>"
     : "";
 
+  const aiNoticeText =
+    typeof props.aiNotice === "string" && props.aiNotice.trim()
+      ? props.aiNotice.trim()
+      : "AI 辅助生成内容 · 请业务人员注意审核核对关键字段、时间与结论后再使用";
+  const aiNoticePillHtml = props.aiNotice
+    ? '<span class="dm-ai-notice-pill" title="' + esc(aiNoticeText) + '">AI 生成 · 请注意审核</span>'
+    : "";
+  const aiNoticeBannerHtml = props.aiNotice
+    ? '<div class="dm-ai-audit-banner" data-dm-ai-notice="true">' +
+        '<span class="dm-ai-audit-icon" aria-hidden="true">!</span>' +
+        '<span class="dm-ai-audit-text"><strong>AI 内容审核提醒：</strong>' + esc(aiNoticeText) + "</span>" +
+      "</div>"
+    : "";
+
   return (
     '<section class="dm-verdict-banner ' + parsed.meta.cls + '" data-dm-block="verdict-banner" data-dm-status="' + esc(parsed.tone) + '">' +
       '<div class="dm-verdict-head">' +
@@ -210,10 +224,12 @@ export function renderVerdictBannerBlock(section, ctx) {
           "<span>" + esc(parsed.badge) + "</span>" +
         "</span>" +
         (title ? '<span class="dm-verdict-title">' + esc(title) + "</span>" : "") +
+        aiNoticePillHtml +
       "</div>" +
       tagsHtml +
       summaryHtml +
       metaHtml +
+      aiNoticeBannerHtml +
     "</section>"
   );
 }

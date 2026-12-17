@@ -193,6 +193,12 @@ export function renderMessage(markdown, options = {}) {
   baseCtx.hasFormalResult = hasSections;
 
   const renderedBlocks = [];
+  const renderedEntries = [];
+  const pushBlock = (html, splitCol = "full") => {
+    if (!html) return;
+    renderedBlocks.push(html);
+    renderedEntries.push({ html, splitCol });
+  };
 
   // 1. Handle Preamble (leading text before first section or entire message when no sections)
   if (parsed.preamble) {
@@ -211,7 +217,7 @@ export function renderMessage(markdown, options = {}) {
 
         if (isProcessLike) {
           if (opts.omitLeadingProcess) return;
-          renderedBlocks.push(
+          pushBlock(
             renderBlockByType(
               "process-timeline",
               {
@@ -220,24 +226,27 @@ export function renderMessage(markdown, options = {}) {
                 props: { isStreaming, hasResult: true, activeThought }
               },
               baseCtx
-            )
+            ),
+            "full"
           );
         } else {
           const tipRes = extractInlineTipSentence(joined);
           if (tipRes.mainText) {
-            renderedBlocks.push(
+            pushBlock(
               '<div class="dm-natural-flow">' +
                 applyDecorators(renderMarkdown(normalizePlainKvLines(tipRes.mainText), esc, { isStreaming }), decorators) +
-              "</div>"
+              "</div>",
+              "full"
             );
           }
           if (tipRes.tipText) {
-            renderedBlocks.push(
+            pushBlock(
               renderBlockByType(
                 "callout",
                 { title: tipRes.tipLabel || "补充提醒", body: tipRes.tipBody || tipRes.tipText, props: { tone: "tip" } },
                 baseCtx
-              )
+              ),
+              "right"
             );
           }
         }
@@ -248,7 +257,7 @@ export function renderMessage(markdown, options = {}) {
         if (preset && preset.splitCodeDelivery && sg.kind === "code" && isSubstantialCodeFence(sg.text)) {
           prevProse = leadProseParts.join("\n");
           flushLead();
-          renderedBlocks.push(
+          pushBlock(
             renderBlockByType(
               "sem-section",
               {
@@ -257,7 +266,8 @@ export function renderMessage(markdown, options = {}) {
                 props: { semanticKey: "delivery", hideTitle: false }
               },
               baseCtx
-            )
+            ),
+            "full"
           );
         } else {
           leadProseParts.push(sg.text);
@@ -273,7 +283,7 @@ export function renderMessage(markdown, options = {}) {
 
       if (!hasCode && (hasExplicitProcess || (isStreaming && looksLikeProcessProgressText(parsed.preamble)))) {
         if (!opts.omitLeadingProcess) {
-          renderedBlocks.push(
+          pushBlock(
             renderBlockByType(
               "process-timeline",
               {
@@ -282,17 +292,19 @@ export function renderMessage(markdown, options = {}) {
                 props: { isStreaming, hasResult: false, activeThought }
               },
               baseCtx
-            )
+            ),
+            "full"
           );
         }
       } else {
         if (activeThought) {
-          renderedBlocks.push(
+          pushBlock(
             renderBlockByType(
               "process-timeline",
               { title: "思考与处理过程", body: "", props: { isStreaming: true, hasResult: false, activeThought } },
               baseCtx
-            )
+            ),
+            "full"
           );
         }
         const naturalBody = applyDecorators(
@@ -302,16 +314,17 @@ export function renderMessage(markdown, options = {}) {
           }),
           decorators
         );
-        renderedBlocks.push('<div class="dm-natural-flow">' + naturalBody + "</div>");
+        pushBlock('<div class="dm-natural-flow">' + naturalBody + "</div>", "full");
       }
     }
   } else if (activeThought && !hasSections) {
-    renderedBlocks.push(
+    pushBlock(
       renderBlockByType(
         "process-timeline",
         { title: "思考与处理过程", body: "", props: { isStreaming: true, hasResult: false, activeThought } },
         baseCtx
-      )
+      ),
+      "full"
     );
   }
 
@@ -364,6 +377,8 @@ export function renderMessage(markdown, options = {}) {
         }
       }
 
+      const splitCol = mergedProps.splitColumn || "left";
+
       // Split substantial KB code blocks inside non-delivery sections when preset.splitCodeDelivery is enabled
       if (
         preset &&
@@ -381,16 +396,17 @@ export function renderMessage(markdown, options = {}) {
             const sg = segs[i];
             if (sg.kind === "code" && isSubstantialCodeFence(sg.text)) {
               if (proseParts.length > 0) {
-                renderedBlocks.push(
+                pushBlock(
                   renderBlockByType(
                     blockType,
                     Object.assign({}, sec, { body: proseParts.join("\n\n"), props: mergedProps }),
                     baseCtx
-                  )
+                  ),
+                  splitCol
                 );
                 proseParts.length = 0;
               }
-              renderedBlocks.push(
+              pushBlock(
                 renderBlockByType(
                   "sem-section",
                   {
@@ -400,7 +416,8 @@ export function renderMessage(markdown, options = {}) {
                     isLast: sec.isLast && i === segs.length - 1
                   },
                   baseCtx
-                )
+                ),
+                "full"
               );
             } else {
               lastProse = sg.text;
@@ -408,39 +425,72 @@ export function renderMessage(markdown, options = {}) {
             }
           }
           if (proseParts.length > 0) {
-            renderedBlocks.push(
+            pushBlock(
               renderBlockByType(
                 blockType,
                 Object.assign({}, sec, { body: proseParts.join("\n\n"), props: mergedProps }),
                 baseCtx
-              )
+              ),
+              splitCol
             );
           }
           continue;
         }
       }
 
-      renderedBlocks.push(
+      pushBlock(
         renderBlockByType(
           blockType,
           Object.assign({}, sec, { body: secBody, props: mergedProps }),
           baseCtx
-        )
+        ),
+        splitCol
       );
     }
 
     for (let t = 0; t < trailingTips.length; t++) {
-      renderedBlocks.push(
+      pushBlock(
         renderBlockByType(
           "callout",
           { title: "回复指引", body: trailingTips[t], props: { tone: "tip", badge: "回复指引" } },
           baseCtx
-        )
+        ),
+        "right"
       );
     }
   }
 
-  const stackHtml = '<div class="dm-stack">' + renderedBlocks.filter(Boolean).join("") + "</div>";
+  let stackHtml = "";
+  if (opts.layout === "split") {
+    const fullTop = renderedEntries.filter((e) => e.splitCol === "full").map((e) => e.html);
+    const leftCols = renderedEntries.filter((e) => e.splitCol === "left").map((e) => e.html);
+    const rightCols = renderedEntries.filter((e) => e.splitCol === "right").map((e) => e.html);
+
+    if (leftCols.length > 0 && rightCols.length > 0) {
+      const splitLabels = (preset && preset.splitLabels) || {
+        left: "事实核验与参考",
+        right: "核实填报与结论"
+      };
+      const topHtml = fullTop.length > 0 ? '<div class="dm-split-top dm-stack">' + fullTop.join("") + "</div>" : "";
+      stackHtml =
+        topHtml +
+        '<div class="dm-split-layout" data-dm-layout="split">' +
+          '<div class="dm-split-col dm-split-col-left">' +
+            '<div class="dm-split-col-head"><span class="dm-split-col-dot is-left"></span><span>' + esc(splitLabels.left) + "</span></div>" +
+            '<div class="dm-stack">' + leftCols.join("") + "</div>" +
+          "</div>" +
+          '<div class="dm-split-col dm-split-col-right">' +
+            '<div class="dm-split-col-head"><span class="dm-split-col-dot is-right"></span><span>' + esc(splitLabels.right) + "</span></div>" +
+            '<div class="dm-stack">' + rightCols.join("") + "</div>" +
+          "</div>" +
+        "</div>";
+    } else {
+      stackHtml = '<div class="dm-stack">' + renderedBlocks.filter(Boolean).join("") + "</div>";
+    }
+  } else {
+    stackHtml = '<div class="dm-stack">' + renderedBlocks.filter(Boolean).join("") + "</div>";
+  }
+
   const finalHtml = wrapOutput(stackHtml, opts, presetName);
 
   if (opts.container) {
@@ -460,8 +510,14 @@ function mountRenderedHtml(containerEl, html, opts) {
     onAction: opts.onAction,
     onCopy: opts.onCopy,
     onChecklistChange: opts.onChecklistChange,
+    onChecklistInput: opts.onChecklistInput,
+    onChecklistSubmit: opts.onChecklistSubmit,
+    onChecklistFill: opts.onChecklistFill,
     onSelectScenario: opts.onSelectScenario,
-    onToggle: opts.onToggle
+    onToggle: opts.onToggle,
+    onConfirmTimeline: opts.onConfirmTimeline,
+    onSupplementTimeline: opts.onSupplementTimeline,
+    onCustomAction: opts.onCustomAction
   });
   boundCleanups.set(containerEl, unbind);
   return unbind;

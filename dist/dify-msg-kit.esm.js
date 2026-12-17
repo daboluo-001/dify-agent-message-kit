@@ -1,4 +1,4 @@
-/*! dify-agent-message-kit v1.0.0 | MIT License | Streaming-safe Dify Agent Message Kit */
+/*! dify-agent-message-kit v1.1.0 | MIT License | Streaming-safe Dify Agent Message Kit */
   /* ---- src/core/escape.js ---- */
 /**
  * Strict XSS escaping & safe attribute/URL utilities.
@@ -87,6 +87,8 @@ const DIRECTIVE_ALIAS_TO_BLOCK = {
   "process-timeline": "process-timeline",
   citations: "citation-chips",
   "citation-chips": "citation-chips",
+  timeline: "dual-timeline",
+  "dual-timeline": "dual-timeline",
   block: ""
 };
 
@@ -1149,7 +1151,7 @@ function cleanHeadingTitle(raw) {
 function normalizeGluedHeadings(text) {
   const src = stripKnownHiddenComments(text).replace(/\r\n/g, "\n");
   const headingWords =
-    "(?:审核结论|完整审核报告|退回建议话术|研判结论|研判与依据详情|问题描述情况|待补充的工单信息|历史相似场景参考|建议补充核实的信息|一段话回单参考模板|为您整理的一段话回单|回单预检结果|整体结论|总体结论|核心结论|优化方案|知识库优化方案|存在的问题|修改建议|规则与口径解析|依据解读|需要您确认|补充提醒|更新后的内容|交付结果|问题描述与原因说明一致性分析|暂未进入工单研判|规则背景与现状梳理|整改路径|案例总结|待确认的工单字段|发布前逻辑一致性评测)";
+    "(?:审核结论|完整审核报告|退回建议话术|研判结论|研判与依据详情|问题描述情况|待补充的工单信息|场景甄别确认|信息补充说明|信息补充引导|历史相似场景参考|场景方向引导|场景补充引导|核实信息梳理与确认说明|核实情况确认|核实说明与追问|反馈核对与确认说明|建议补充核实的信息|一段话回单参考模板|为您整理的一段话回单|回单预检结果|整体结论|总体结论|核心结论|优化方案|知识库优化方案|存在的问题|修改建议|规则与口径解析|依据解读|需要您确认|补充提醒|更新后的内容|交付结果|问题描述与原因说明一致性分析|暂未进入工单研判|规则背景与现状梳理|整改路径|案例总结|待确认的工单字段|发布前逻辑一致性评测|异常与核实时间线对照|系统与核实时间线对照|时间线逻辑审核|佐证材料补充建议|为您生成的原因说明|工单异常情况简明说明|缺失信息与闭环风险提示|合理修改建议|已核实与待补条件|重点提醒与问题|待补充的原因说明|完整预检详情)";
   const re = new RegExp("([^\\n#\\s])\\s*(#{2,4}\\s*" + headingWords + ")", "g");
   const lines = src.split("\n");
   const out = [];
@@ -1730,6 +1732,84 @@ function bindInteractions(containerEl, handlers = {}) {
     }
   }
 
+  function syncChecklistCardUi(card) {
+    if (!card) return null;
+    const checkboxes = Array.from(card.querySelectorAll('input[data-dm-check-item="true"]'));
+    const totalCount = checkboxes.length;
+    const checkedCount = checkboxes.filter((cb) => cb.checked).length;
+    const pct = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
+    const isComplete = totalCount > 0 && checkedCount === totalCount;
+
+    const progressLabel = card.getAttribute("data-dm-progress-label") || "已核实";
+    const progressEl = card.querySelector('[data-dm-checklist-progress="true"]');
+    if (progressEl) {
+      progressEl.textContent = isComplete
+        ? "全部完成 " + checkedCount + "/" + totalCount
+        : progressLabel + " " + checkedCount + "/" + totalCount;
+      if (isComplete) progressEl.classList.add("is-complete");
+      else progressEl.classList.remove("is-complete");
+    }
+
+    const barEl = card.querySelector('[data-dm-checklist-bar="true"]');
+    if (barEl) {
+      barEl.style.width = pct + "%";
+    }
+
+    const items = checkboxes.map((cb) => {
+      const idx = Number(cb.getAttribute("data-dm-check-index") || 0);
+      const row = cb.closest(".dm-checklist-item");
+      const noteEl = row ? row.querySelector('[data-dm-check-input="true"]') : null;
+      const note = noteEl && typeof noteEl.value === "string" ? noteEl.value.trim() : "";
+      return {
+        index: idx,
+        title: cb.getAttribute("data-dm-check-title") || "",
+        text: cb.getAttribute("data-dm-check-text") || "",
+        checked: Boolean(cb.checked),
+        note
+      };
+    });
+
+    const filledCount = items.filter((it) => it.note.length > 0).length;
+    const filledHintEl = card.querySelector('[data-dm-checklist-filled="true"]');
+    if (filledHintEl) {
+      filledHintEl.textContent =
+        filledCount > 0
+          ? "已填写 " + filledCount + "/" + totalCount + " 项补充反馈，可点击右侧按钮提交再次核实"
+          : "在各项下方填写核实情况，支持逐条补充后一键提交核实";
+    }
+
+    return {
+      title: card.getAttribute("data-dm-checklist-title") || "",
+      checkedCount,
+      filledCount,
+      totalCount,
+      completed: isComplete,
+      items
+    };
+  }
+
+  function formatChecklistFeedbackText(state) {
+    const lines = [];
+    const filledItems = state.items.filter((it) => it.note.length > 0 || it.checked);
+    if (filledItems.length === 0) return "";
+    lines.push("以下是针对「" + (state.title || "建议补充核实的信息") + "」逐项核实后的补充反馈，请结合工单明细重新核实并推进：");
+    for (let i = 0; i < state.items.length; i++) {
+      const it = state.items[i];
+      if (!it.note && !it.checked) continue;
+      const label = it.title || ("核实项" + (i + 1));
+      if (it.note) {
+        lines.push((i + 1) + ". **" + label + "**：" + it.note);
+      } else if (it.checked) {
+        lines.push((i + 1) + ". **" + label + "**：已核实确认");
+      }
+    }
+    const pendingItems = state.items.filter((it) => !it.note && !it.checked);
+    if (pendingItems.length > 0) {
+      lines.push("（注：其余 " + pendingItems.length + " 项暂未补充，如仍为必填请明确提示。）");
+    }
+    return lines.join("\n");
+  }
+
   function handleClick(ev) {
     const target = ev.target && typeof ev.target.closest === "function"
       ? ev.target.closest("[data-dm-action]")
@@ -1769,21 +1849,75 @@ function bindInteractions(containerEl, handlers = {}) {
       return;
     }
 
-    // 2. Scenario selection action
-    if (action === "select-scenario") {
-      const card = target.closest(".dm-scenario-card");
-      const list = card && card.closest(".dm-scenario-list");
-      if (list) {
-        const cards = list.querySelectorAll(".dm-scenario-card.is-selected");
-        cards.forEach((el) => el.classList.remove("is-selected"));
+    // 2. Scenario view switch (cards <-> horizontal comparison matrix)
+    if (action === "switch-scenario-view") {
+      const wrap = target.closest('[data-dm-block="scenario-cards"]');
+      const nextView = target.getAttribute("data-dm-scenario-target") || "cards";
+      if (wrap) {
+        wrap.setAttribute("data-dm-scenario-view", nextView);
+        const tabs = wrap.querySelectorAll('[data-dm-action="switch-scenario-view"]');
+        tabs.forEach((btn) => {
+          if (btn.getAttribute("data-dm-scenario-target") === nextView) {
+            btn.classList.add("is-active");
+          } else {
+            btn.classList.remove("is-active");
+          }
+        });
       }
-      if (card) card.classList.add("is-selected");
+      emit("switch-scenario-view", { view: nextView }, h.onCustomAction);
+      return;
+    }
+
+    // 3. Scenario selection action
+    if (action === "select-scenario") {
+      const wrap = target.closest('[data-dm-block="scenario-cards"]');
+      const idxAttr =
+        (target.closest("[data-dm-scenario-index]") &&
+          target.closest("[data-dm-scenario-index]").getAttribute("data-dm-scenario-index")) ||
+        String(payload.index || "");
+      if (wrap) {
+        wrap.querySelectorAll(".is-selected").forEach((el) => el.classList.remove("is-selected"));
+        if (idxAttr) {
+          wrap.querySelectorAll('[data-dm-scenario-index="' + idxAttr + '"]').forEach((el) => {
+            el.classList.add("is-selected");
+          });
+        }
+      }
       emit("select-scenario", payload, h.onSelectScenario);
       return;
     }
 
-    // 3. Generic / custom action buttons (fill-draft, precheck-draft, fill-reject, etc.)
-    emit(action, payload, h.onCustomAction);
+    // 4. Checklist feedback submit / fill
+    if (action === "submit-checklist-feedback" || action === "fill-checklist-feedback") {
+      const card = target.closest('[data-dm-block="checklist-card"]');
+      const state = syncChecklistCardUi(card);
+      if (!state) return;
+      const formattedText = formatChecklistFeedbackText(state);
+      const outPayload = Object.assign({}, state, {
+        action,
+        formattedText
+      });
+      if (action === "submit-checklist-feedback") {
+        emit("checklist-submit", outPayload, h.onChecklistSubmit || h.onCustomAction);
+      } else {
+        emit("checklist-fill", outPayload, h.onChecklistFill || h.onCustomAction);
+      }
+      return;
+    }
+
+    // 5. Dual-timeline confirmation & supplement actions
+    if (action === "confirm-timeline") {
+      target.classList.add("is-confirmed");
+      emit("confirm-timeline", Object.assign({}, payload, { action }), h.onConfirmTimeline || h.onCustomAction);
+      return;
+    }
+    if (action === "supplement-timeline") {
+      emit("supplement-timeline", Object.assign({}, payload, { action }), h.onSupplementTimeline || h.onCustomAction);
+      return;
+    }
+
+    // 6. Generic / custom action buttons (fill-draft, precheck-draft, fill-reject, etc.)
+    emit(action, Object.assign({}, payload, { action }), h.onCustomAction);
   }
 
   function handleChange(ev) {
@@ -1798,47 +1932,66 @@ function bindInteractions(containerEl, handlers = {}) {
     }
 
     const card = input.closest('[data-dm-block="checklist-card"]');
-    if (!card) return;
+    const state = syncChecklistCardUi(card);
+    if (!state) return;
 
-    const checkboxes = Array.from(card.querySelectorAll('input[data-dm-check-item="true"]'));
-    const totalCount = checkboxes.length;
-    const checkedCount = checkboxes.filter((cb) => cb.checked).length;
-    const pct = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
-    const isComplete = totalCount > 0 && checkedCount === totalCount;
-
-    const progressLabel = card.getAttribute("data-dm-progress-label") || "已核实";
-    const progressEl = card.querySelector('[data-dm-checklist-progress="true"]');
-    if (progressEl) {
-      progressEl.textContent = isComplete
-        ? "全部完成 " + checkedCount + "/" + totalCount
-        : progressLabel + " " + checkedCount + "/" + totalCount;
-      if (isComplete) progressEl.classList.add("is-complete");
-      else progressEl.classList.remove("is-complete");
-    }
-
-    const barEl = card.querySelector('[data-dm-checklist-bar="true"]');
-    if (barEl) {
-      barEl.style.width = pct + "%";
-    }
-
-    const payload = {
-      title: card.getAttribute("data-dm-checklist-title") || "",
-      checkedCount,
-      totalCount,
-      completed: isComplete,
+    const payload = Object.assign({}, state, {
       changedItem: {
         index: Number(input.getAttribute("data-dm-check-index") || 0),
+        title: input.getAttribute("data-dm-check-title") || "",
         text: input.getAttribute("data-dm-check-text") || "",
         checked: Boolean(input.checked)
-      },
-      items: checkboxes.map((cb) => ({
-        index: Number(cb.getAttribute("data-dm-check-index") || 0),
-        text: cb.getAttribute("data-dm-check-text") || "",
-        checked: Boolean(cb.checked)
-      }))
-    };
+      }
+    });
 
     emit("checklist-change", payload, h.onChecklistChange);
+  }
+
+  function handleInput(ev) {
+    const el = ev.target;
+    if (!el || !el.matches || !el.matches('[data-dm-check-input="true"]')) return;
+    if (!containerEl.contains(el)) return;
+
+    // Auto-grow textarea height smoothly up to 120px
+    if (el.tagName === "TEXTAREA" && el.style) {
+      el.style.height = "auto";
+      if (el.scrollHeight > 0) {
+        el.style.height = Math.min(el.scrollHeight, 120) + "px";
+      }
+    }
+
+    const val = String(el.value || "").trim();
+    const li = el.closest(".dm-checklist-item");
+    const cb = li ? li.querySelector('input[data-dm-check-item="true"]') : null;
+    if (li) {
+      if (val) li.classList.add("has-note");
+      else li.classList.remove("has-note");
+    }
+    // Auto-check checkbox when user writes concrete feedback
+    if (cb && val && !cb.checked) {
+      cb.checked = true;
+      if (li) li.classList.add("is-checked");
+    }
+
+    const card = el.closest('[data-dm-block="checklist-card"]');
+    const state = syncChecklistCardUi(card);
+    if (state && typeof h.onChecklistInput === "function") {
+      emit("checklist-input", state, h.onChecklistInput);
+    }
+  }
+
+  function handleKeydown(ev) {
+    const el = ev.target;
+    if (!el || !el.matches || !el.matches('[data-dm-check-input="true"]')) return;
+    if (!containerEl.contains(el)) return;
+    if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) {
+      ev.preventDefault();
+      const card = el.closest('[data-dm-block="checklist-card"]');
+      const submitBtn = card && card.querySelector('[data-dm-action="submit-checklist-feedback"]');
+      if (submitBtn && typeof submitBtn.click === "function") {
+        submitBtn.click();
+      }
+    }
   }
 
   function handleToggle(ev) {
@@ -1856,11 +2009,15 @@ function bindInteractions(containerEl, handlers = {}) {
 
   containerEl.addEventListener("click", handleClick);
   containerEl.addEventListener("change", handleChange);
+  containerEl.addEventListener("input", handleInput);
+  containerEl.addEventListener("keydown", handleKeydown);
   containerEl.addEventListener("toggle", handleToggle, true);
 
   return function unbind() {
     containerEl.removeEventListener("click", handleClick);
     containerEl.removeEventListener("change", handleChange);
+    containerEl.removeEventListener("input", handleInput);
+    containerEl.removeEventListener("keydown", handleKeydown);
     containerEl.removeEventListener("toggle", handleToggle, true);
   };
 }
@@ -2058,6 +2215,10 @@ function renderCalloutBlock(section, ctx) {
     ? applyDecorators(renderMarkdown(normalizePlainKvLines(body), esc, mdOpts), ctx && ctx.decorators)
     : "";
 
+  const aiNoticeHtml = props.aiNotice
+    ? '<span class="dm-ai-notice-pill" title="由 AI 辅助生成，请注意人工审核内容">AI 生成 · 请注意审核内容</span>'
+    : "";
+
   return (
     '<div class="dm-callout ' + meta.cls + '" data-dm-block="callout">' +
       '<div class="dm-callout-head">' +
@@ -2065,6 +2226,7 @@ function renderCalloutBlock(section, ctx) {
           '<span class="dm-callout-icon" aria-hidden="true">' + meta.icon + "</span>" +
           "<span>" + esc(label) + "</span>" +
         "</span>" +
+        aiNoticeHtml +
       "</div>" +
       (bodyHtml ? '<div class="dm-callout-body">' + bodyHtml + "</div>" : "") +
     "</div>"
@@ -2125,60 +2287,84 @@ function renderProcessTimelineBlock(section, ctx) {
   const esc = (ctx && ctx.escapeHtml) || escapeHtml;
   const props = section.props || {};
   const rawSteps = Array.isArray(props.steps) ? props.steps : parseProcessSteps(section.body || "");
+  const proseParagraphs = Array.isArray(props.proseParagraphs)
+    ? props.proseParagraphs.map((p) => String(p || "").trim()).filter(Boolean)
+    : [];
   const activeThought = String(
     props.activeThought !== undefined ? props.activeThought : (ctx && ctx.activeThought) || ""
   ).trim();
 
-  if (rawSteps.length === 0 && !activeThought) return "";
+  if (rawSteps.length === 0 && proseParagraphs.length === 0 && !activeThought) return "";
 
   const isStreaming = props.isStreaming !== undefined ? Boolean(props.isStreaming) : Boolean(ctx && ctx.isStreaming);
   const hasResult = props.hasResult !== undefined ? Boolean(props.hasResult) : Boolean(ctx && ctx.hasFormalResult);
+  const hasError = Boolean(props.hasError);
   const isLive = Boolean(props.live !== undefined ? props.live : isStreaming && (!hasResult || activeThought));
 
   const title = props.title || section.title || "思考与处理过程";
-  const statusText = isLive
-    ? "进行中" + (rawSteps.length > 0 ? " · 第 " + rawSteps.length + " 步" : "")
-    : "已完成 · 共 " + rawSteps.length + " 步";
+  const statusText =
+    props.statusLabel ||
+    (isLive
+      ? "进行中" + (rawSteps.length > 0 ? " · 第 " + rawSteps.length + " 步" : "")
+      : hasError
+        ? "执行异常"
+        : "已完成 · 共 " + (rawSteps.length || proseParagraphs.length) + " 步");
 
   // Open while streaming/live; collapse cleanly once finished unless defaultOpen is explicitly true
   const shouldOpen = props.defaultOpen !== undefined ? Boolean(props.defaultOpen) : isLive;
   const openAttr = shouldOpen ? " open" : "";
-  const panelCls = "dm-process-timeline" + (isLive ? " is-live" : " is-done");
+  const panelCls = "dm-process-timeline" + (isLive ? " is-live" : hasError ? " is-error" : " is-done");
 
-  let itemsHtml = "";
-  for (let i = 0; i < rawSteps.length; i++) {
-    const st = rawSteps[i];
-    const num = st.num != null ? String(st.num) : String(i + 1);
-    const stage = st.stage || "处理进展 " + (i + 1);
-    const desc = st.desc || "";
-    const isLastLive = isLive && !activeThought && i === rawSteps.length - 1;
-    const stepCls = "dm-process-step" + (isLastLive ? " is-active" : " is-done");
-    itemsHtml +=
-      '<li class="' + stepCls + '">' +
-        '<span class="dm-process-num' + (isLastLive ? " is-spinner" : "") + '">' + (isLastLive ? "" : esc(num)) + "</span>" +
-        '<div class="dm-process-body">' +
-          '<span class="dm-process-stage">' + esc(stage) + "</span>" +
-          '<span class="dm-process-sep" aria-hidden="true">｜</span>' +
-          '<span class="dm-process-desc">' + renderInlineMarkdown(desc, esc) + "</span>" +
-        "</div>" +
-      "</li>";
-  }
-
-  if (activeThought) {
-    itemsHtml +=
-      '<li class="dm-process-step is-active is-live-thought">' +
-        '<span class="dm-process-num is-spinner" aria-hidden="true"></span>' +
-        '<div class="dm-process-body">' +
+  let bodyInnerHtml = "";
+  if (proseParagraphs.length > 0 && rawSteps.length === 0) {
+    bodyInnerHtml +=
+      '<div class="dm-process-prose">' +
+      proseParagraphs.map((p) => '<p class="dm-process-para">' + renderInlineMarkdown(p, esc) + "</p>").join("") +
+      "</div>";
+    if (activeThought) {
+      bodyInnerHtml +=
+        '<div class="dm-process-live-row">' +
+          '<span class="dm-process-num is-spinner" aria-hidden="true"></span>' +
           '<span class="dm-process-live-text">' + esc(activeThought) + "</span>" +
-        "</div>" +
-      "</li>";
+        "</div>";
+    }
+  } else {
+    let itemsHtml = "";
+    for (let i = 0; i < rawSteps.length; i++) {
+      const st = rawSteps[i];
+      const num = st.num != null ? String(st.num) : String(i + 1);
+      const stage = st.stage || "处理进展 " + (i + 1);
+      const desc = st.desc || "";
+      const isLastLive = isLive && !activeThought && i === rawSteps.length - 1;
+      const stepCls = "dm-process-step" + (isLastLive ? " is-active" : " is-done");
+      itemsHtml +=
+        '<li class="' + stepCls + '">' +
+          '<span class="dm-process-num' + (isLastLive ? " is-spinner" : "") + '">' + (isLastLive ? "" : esc(num)) + "</span>" +
+          '<div class="dm-process-body">' +
+            '<span class="dm-process-stage">' + esc(stage) + "</span>" +
+            '<span class="dm-process-sep" aria-hidden="true">｜</span>' +
+            '<span class="dm-process-desc">' + renderInlineMarkdown(desc, esc) + "</span>" +
+          "</div>" +
+        "</li>";
+    }
+
+    if (activeThought) {
+      itemsHtml +=
+        '<li class="dm-process-step is-active is-live-thought">' +
+          '<span class="dm-process-num is-spinner" aria-hidden="true"></span>' +
+          '<div class="dm-process-body">' +
+            '<span class="dm-process-live-text">' + esc(activeThought) + "</span>" +
+          "</div>" +
+        "</li>";
+    }
+    bodyInnerHtml = '<ol class="dm-process-steps">' + itemsHtml + "</ol>";
   }
 
   return (
     '<details class="' + panelCls + '" data-dm-block="process-timeline"' + openAttr + ">" +
       '<summary class="dm-process-head">' +
         '<span class="dm-process-head-left">' +
-          '<span class="dm-process-dot ' + (isLive ? "is-live" : "is-done") + '" aria-hidden="true">' + (isLive ? "" : "✓") + "</span>" +
+          '<span class="dm-process-dot ' + (isLive ? "is-live" : hasError ? "is-error" : "is-done") + '" aria-hidden="true">' + (isLive ? "" : hasError ? "!" : "✓") + "</span>" +
           '<span class="dm-process-title">' + esc(title) + "</span>" +
         "</span>" +
         '<span class="dm-process-head-right">' +
@@ -2186,8 +2372,545 @@ function renderProcessTimelineBlock(section, ctx) {
           '<span class="dm-process-chevron" aria-hidden="true">▾</span>' +
         "</span>" +
       "</summary>" +
-      '<ol class="dm-process-steps">' + itemsHtml + "</ol>" +
+      bodyInnerHtml +
     "</details>"
+  );
+}
+
+  /* ---- src/blocks/dual-timeline.js ---- */
+/**
+ * Block #11: dual-timeline (系统视角 vs 用户核实 双泳道可视化时间线对比卡)
+ * Designed for 「异常与核实时间线对照」 / 「系统与核实时间线对照」:
+ * - Visual swimlane comparison chart:
+ *   Top lane  = 系统视角时间线 (system sees single stagnant state span + trigger nodes)
+ *   Bottom lane = 用户核实时间线 (user/actual timeline reveals intermediate hidden events & resolution)
+ * - Supports both date-proportional horizontal swimlanes (with interval Gantt bars)
+ *   and responsive comparative lane fallback when timestamps are non-numeric
+ * - Dedicated prominent alert boxes: 「时间线逻辑审核提醒」 & 「佐证材料补充建议」
+ * - Prominent AI-generated review banner
+ * - Built-in action buttons: Confirm to generate cause explanation / Supplement evidence
+ */
+
+
+
+function parseSourceTag(rawText) {
+  let text = String(rawText || "").trim();
+  let source = "";
+  const m = /(?:〔|\[|【|\()来源[：:]\s*([^〕\]】\)]+)(?:〕|\]|】|\))\s*$/.exec(text);
+  if (m) {
+    source = m[1].trim();
+    text = text.slice(0, m.index).trim();
+  }
+  let sourceTone = "l2";
+  if (/系统数据|工单明细|明细|L1|第一类|1类/.test(source)) {
+    sourceTone = "l1";
+  } else if (/人工|口述|现场|L3|第三类|3类/.test(source)) {
+    sourceTone = "l3";
+  } else if (source) {
+    sourceTone = "l2";
+  }
+  return { text, source, sourceTone };
+}
+
+function parseIsoTimestamp(raw) {
+  const s = String(raw || "").trim();
+  // Match YYYY-MM-DD or YYYY/MM/DD or YYYY年MM月DD日
+  let m = /(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/.exec(s);
+  if (m) {
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    if (y >= 1990 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+      return Date.UTC(y, mo - 1, d);
+    }
+  }
+  // Match YYYY-MM or YYYY年MM月
+  m = /(\d{4})[-/.年](\d{1,2})(?:月)?(?:\s|$|[^\d])/.exec(s);
+  if (m) {
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    if (y >= 1990 && y <= 2100 && mo >= 1 && mo <= 12) {
+      return Date.UTC(y, mo - 1, 15);
+    }
+  }
+  return null;
+}
+
+function parseTimeSpan(timeLabel, title) {
+  const raw = String(timeLabel || "").trim();
+  // Split interval markers: ~, 至, —, --, 到, or " - "
+  const rangeM = /^(.+?)\s*(?:~|～|至|——|—|--|\s+-\s+|\s+到\s+)\s*(.+)$/.exec(raw);
+  let startMs = null;
+  let endMs = null;
+  let isRange = /【区间】|\[区间\]|期间|持续/.test(`${raw} ${title}`);
+  if (rangeM) {
+    startMs = parseIsoTimestamp(rangeM[1]);
+    endMs = parseIsoTimestamp(rangeM[2]);
+    isRange = true;
+    if (startMs != null && endMs != null && endMs < startMs) {
+      const tmp = startMs;
+      startMs = endMs;
+      endMs = tmp;
+    }
+  } else {
+    startMs = parseIsoTimestamp(raw);
+    endMs = startMs;
+  }
+  return { startMs, endMs, isRange };
+}
+
+function formatUtcDate(ms) {
+  const dt = new Date(ms);
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(dt.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function parseTimelineItem(rawLine) {
+  const cleaned = String(rawLine || "")
+    .trim()
+    .replace(/^[-*•]\s+/, "")
+    .replace(/^\d+[.、．]\s+/, "")
+    .trim();
+  if (!cleaned) return null;
+
+  const { text: withoutSource, source, sourceTone } = parseSourceTag(cleaned);
+  let time = "";
+  let title = "";
+  let detail = withoutSource;
+
+  const pipeM = /^(?:\*\*)?([^｜|]{1,42}?)(?:\*\*)?\s*[｜|]\s*(.+)$/.exec(withoutSource);
+  if (pipeM) {
+    time = pipeM[1].replace(/\*\*/g, "").trim();
+    const rest = pipeM[2].trim();
+    const colonM = /^(?:\*\*)?([^：:]{1,36}?)(?:\*\*)?\s*[：:]\s*(.+)$/.exec(rest);
+    if (colonM) {
+      title = colonM[1].replace(/\*\*/g, "").trim();
+      detail = colonM[2].trim();
+    } else {
+      title = rest.replace(/\*\*/g, "").trim();
+      detail = "";
+    }
+  } else {
+    const kvM = /^(?:\*\*)?([^：:\-—]{1,34}?)(?:\*\*)?\s*(?:[：:]|\s+[-—]\s+)\s*(.+)$/.exec(withoutSource);
+    if (kvM) {
+      time = kvM[1].replace(/\*\*/g, "").trim();
+      detail = kvM[2].trim();
+    }
+  }
+
+  const span = parseTimeSpan(time, title);
+  const cleanTitle = title.replace(/^【区间】\s*|^\[区间\]\s*/g, "").trim();
+  const isWarning = /冲突|矛盾|倒挂|缺失|未查到|待核|异常|违规|伪整改|风险|卡滞|故障|体外循环/.test(
+    `${time} ${cleanTitle} ${detail}`
+  );
+
+  return {
+    time: time || "时间节点",
+    title: cleanTitle,
+    detail,
+    source,
+    sourceTone,
+    isRange: span.isRange,
+    startMs: span.startMs,
+    endMs: span.endMs,
+    isWarning
+  };
+}
+
+function parseDualTimelineBody(bodyText) {
+  const lines = String(bodyText || "").replace(/\r\n/g, "\n").split("\n");
+  const systemItems = [];
+  const verifiedItems = [];
+  const summaryLines = [];
+  const logicReviewLines = [];
+  const materialLines = [];
+  const extraLines = [];
+
+  let activeTrack = null; // "system" | "verified" | "summary" | "logic" | "material" | null
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const t = raw.trim();
+    if (!t) continue;
+
+    const stripped = t.replace(/^[-*•]\s+/, "").trim();
+
+    const sumM =
+      /^(?:\*\*)?(?:时间线概括|总体概括|概括说明|脉络概括|时间线总结|一句话概括)(?:\*\*)?\s*[：:]\s*(.*)$/.exec(
+        stripped
+      );
+    if (sumM) {
+      activeTrack = "summary";
+      if (sumM[1].trim()) summaryLines.push(sumM[1].trim());
+      continue;
+    }
+
+    const logicM =
+      /^(?:\*\*)?(?:时间线逻辑审核|时间线审核|逻辑与佐证校验提示|逻辑与佐证提示|逻辑问题与佐证提示|逻辑与材料风险提示|逻辑校验与风险提示|风险与逻辑提示|逻辑检测提示|佐证与逻辑校验)(?:\*\*)?\s*[：:]\s*(.*)$/.exec(
+        stripped
+      );
+    if (logicM) {
+      activeTrack = "logic";
+      if (logicM[1].trim()) logicReviewLines.push(logicM[1].trim());
+      continue;
+    }
+
+    const matM =
+      /^(?:\*\*)?(?:佐证材料补充建议|材料补充建议|建议补充佐证材料|佐证补充建议|材料与佐证建议)(?:\*\*)?\s*[：:]\s*(.*)$/.exec(
+        stripped
+      );
+    if (matM) {
+      activeTrack = "material";
+      if (matM[1].trim()) materialLines.push(matM[1].trim());
+      continue;
+    }
+
+    const headingCandidate = t
+      .replace(/^#{1,6}\s+/, "")
+      .replace(/^[-*•]\s+/, "")
+      .replace(/^\*\*|\*\*$/g, "")
+      .replace(/[：:]\s*$/, "")
+      .trim();
+
+    if (
+      /^(?:系统视角时间线|系统认为的时间线|系统看到的时间线|产生异常的时间线|异常产生时间线|异常发生时间线|异常时间线)(?:（[^）]*）|\([^)]*\))?$/.test(
+        headingCandidate
+      )
+    ) {
+      activeTrack = "system";
+      continue;
+    }
+    if (
+      /^(?:用户核实时间线|用户解释的时间线|实际核实时间线|核实到的时间线|核实时间线|核查与处置时间线|核实处置时间线|核查时间线)(?:（[^）]*）|\([^)]*\))?$/.test(
+        headingCandidate
+      )
+    ) {
+      activeTrack = "verified";
+      continue;
+    }
+
+    if (activeTrack === "system") {
+      const item = parseTimelineItem(t);
+      if (item) systemItems.push(item);
+    } else if (activeTrack === "verified") {
+      const item = parseTimelineItem(t);
+      if (item) verifiedItems.push(item);
+    } else if (activeTrack === "summary") {
+      summaryLines.push(stripped);
+    } else if (activeTrack === "logic") {
+      logicReviewLines.push(stripped);
+    } else if (activeTrack === "material") {
+      materialLines.push(stripped);
+    } else {
+      extraLines.push(stripped);
+    }
+  }
+
+  return {
+    systemItems,
+    verifiedItems,
+    summaryText: summaryLines.join("\n").trim(),
+    logicReviewText: logicReviewLines.join("\n").trim(),
+    materialText: materialLines.join("\n").trim(),
+    extraText: extraLines.join("\n").trim()
+  };
+}
+
+/**
+ * Builds visual proportional swimlane bar chart when at least 2 distinct dates are parsed
+ * across system & verified timelines, visually contrasting "single stagnant system state span"
+ * against "multiple user-explained events inside the same period".
+ */
+function renderSwimlaneComparisonChart(systemItems, verifiedItems, esc) {
+  const allTimestamps = [];
+  for (const item of systemItems.concat(verifiedItems)) {
+    if (item.startMs != null) allTimestamps.push(item.startMs);
+    if (item.endMs != null) allTimestamps.push(item.endMs);
+  }
+  if (allTimestamps.length < 2) return "";
+
+  const minMs = Math.min(...allTimestamps);
+  const maxMs = Math.max(...allTimestamps);
+  const spanMs = maxMs - minMs;
+  if (spanMs <= 0) return "";
+
+  const pct = (ms) => {
+    const raw = ((ms - minMs) / spanMs) * 84 + 8; // keep 8% padding left & right
+    return Math.max(4, Math.min(96, Math.round(raw * 10) / 10));
+  };
+
+  const renderLaneTrack = (items, kind) => {
+    if (items.length === 0) {
+      return '<div class="dm-swim-empty">待补充时间节点</div>';
+    }
+    const bars = [];
+    const pins = [];
+    let pinIdx = 0;
+
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.startMs == null) continue;
+      const startP = pct(it.startMs);
+      const endP = it.endMs != null ? pct(it.endMs) : startP;
+      const label = it.title || it.detail.slice(0, 14) || it.time;
+
+      if (it.isRange && endP > startP + 2) {
+        const rawWidthP = Math.max(8, Math.round((endP - startP) * 10) / 10);
+        // Keep the bar inside the track: startP + widthP must not exceed 98%.
+        const widthP = Math.max(2, Math.min(rawWidthP, Math.round((98 - startP) * 10) / 10));
+        bars.push(
+          '<div class="dm-swim-bar ' + (kind === "system" ? "is-system" : "is-verified") + (it.isWarning ? " is-warn" : "") + '" ' +
+            'style="left:' + startP + "%;width:" + widthP + '%" ' +
+            'title="' + escapeAttr(`${it.time}｜${label}${it.detail ? "：" + it.detail : ""}`) + '">' +
+            '<span class="dm-swim-bar-label">' + esc(label) + "</span>" +
+          "</div>"
+        );
+      } else {
+        const staggerCls = pinIdx % 2 === 1 ? " is-alt" : "";
+        pinIdx++;
+        pins.push(
+          '<div class="dm-swim-pin ' + (kind === "system" ? "is-system" : "is-verified") + (it.isWarning ? " is-warn" : "") + staggerCls + '" ' +
+            'style="left:' + startP + '%" ' +
+            'title="' + escapeAttr(`${it.time}｜${label}${it.detail ? "：" + it.detail : ""}`) + '">' +
+            '<span class="dm-swim-pin-dot" aria-hidden="true"></span>' +
+            '<span class="dm-swim-pin-tag">' + esc(label.slice(0, 12)) + "</span>" +
+          "</div>"
+        );
+      }
+    }
+
+    return (
+      '<div class="dm-swim-canvas">' +
+        '<div class="dm-swim-axis-line" aria-hidden="true"></div>' +
+        bars.join("") +
+        pins.join("") +
+      "</div>"
+    );
+  };
+
+  const midMs = Math.round((minMs + maxMs) / 2);
+  const sysSpanCount = systemItems.filter((it) => it.isRange).length;
+  const diffHint =
+    sysSpanCount > 0 && verifiedItems.length > systemItems.length
+      ? "对比发现：系统仅呈单一状态区间，核实过程还原了 " + verifiedItems.length + " 个实际事件节点"
+      : "同一时间标尺下并行对比系统状态与实际核实过程";
+
+  return (
+    '<div class="dm-swim-chart" data-dm-swimlane="true">' +
+      '<div class="dm-swim-chart-head">' +
+        '<span class="dm-swim-chart-title">可视化时间轴对比（同一时间标尺）</span>' +
+        '<span class="dm-swim-diff-pill">' + esc(diffHint) + "</span>" +
+      "</div>" +
+      '<div class="dm-swim-ruler">' +
+        '<span>' + esc(formatUtcDate(minMs)) + "</span>" +
+        '<span>' + esc(formatUtcDate(midMs)) + "</span>" +
+        '<span>' + esc(formatUtcDate(maxMs)) + "</span>" +
+      "</div>" +
+      '<div class="dm-swim-row is-system">' +
+        '<div class="dm-swim-row-label"><strong>系统视角</strong><span>台账所见状态</span></div>' +
+        renderLaneTrack(systemItems, "system") +
+      "</div>" +
+      '<div class="dm-swim-row is-verified">' +
+        '<div class="dm-swim-row-label"><strong>核实视角</strong><span>实际事件还原</span></div>' +
+        renderLaneTrack(verifiedItems, "verified") +
+      "</div>" +
+    "</div>"
+  );
+}
+
+function renderTrackColumn(kind, title, subtitle, items, esc, decorators) {
+  const cls = kind === "system" ? "is-anomaly" : "is-verified";
+  const badgeIcon = kind === "system" ? "系" : "实";
+  const emptyText = kind === "system" ? "正在整理系统视角时间线…" : "正在整理用户核实时间线…";
+
+  const nodesHtml =
+    items.length > 0
+      ? '<ol class="dm-dt-list">' +
+        items
+          .map((item) => {
+            const srcBadge = item.source
+              ? '<span class="dm-dt-source tone-' + escapeAttr(item.sourceTone) + '">' + esc(item.source) + "</span>"
+              : "";
+            const spanPill = item.isRange
+              ? '<span class="dm-dt-span-pill">状态区间</span>'
+              : "";
+            const titleHtml = item.title
+              ? '<div class="dm-dt-node-title">' + applyDecorators(renderInlineMarkdown(item.title, esc), decorators) + "</div>"
+              : "";
+            const detailHtml = item.detail
+              ? '<div class="dm-dt-node-detail">' + applyDecorators(renderInlineMarkdown(item.detail, esc), decorators) + "</div>"
+              : "";
+            return (
+              '<li class="dm-dt-node' + (item.isWarning ? " is-warn" : "") + (item.isRange ? " is-range" : "") + '">' +
+                '<span class="dm-dt-dot" aria-hidden="true"></span>' +
+                '<div class="dm-dt-node-card">' +
+                  '<div class="dm-dt-node-top">' +
+                    '<span class="dm-dt-time">' + esc(item.time) + "</span>" +
+                    spanPill +
+                    srcBadge +
+                  "</div>" +
+                  titleHtml +
+                  detailHtml +
+                "</div>" +
+              "</li>"
+            );
+          })
+          .join("") +
+        "</ol>"
+      : '<div class="dm-dt-empty">' + esc(emptyText) + "</div>";
+
+  return (
+    '<div class="dm-dt-track ' + cls + '" data-dm-track="' + escapeAttr(kind === "system" ? "anomaly" : "verified") + '">' +
+      '<div class="dm-dt-track-head">' +
+        '<span class="dm-dt-track-badge" aria-hidden="true">' + badgeIcon + "</span>" +
+        '<div class="dm-dt-track-head-text">' +
+          '<span class="dm-dt-track-title">' + esc(title) + "</span>" +
+          '<span class="dm-dt-track-sub">' + esc(subtitle) + "</span>" +
+        "</div>" +
+        '<span class="dm-dt-track-count">' + items.length + " 项</span>" +
+      "</div>" +
+      nodesHtml +
+    "</div>"
+  );
+}
+
+function renderDualTimelineBlock(section, ctx) {
+  const esc = (ctx && ctx.escapeHtml) || escapeHtml;
+  const props = section.props || {};
+  const title = props.title || section.title || "系统与核实时间线对照";
+  const parsed = parseDualTimelineBody(section.body || "");
+  const decorators = ctx && ctx.decorators;
+  const isStreaming = Boolean(ctx && ctx.isStreaming);
+
+  const systemTitle = props.systemTitle || props.anomalyTitle || "系统视角时间线";
+  const verifiedTitle = props.verifiedTitle || "用户核实时间线";
+
+  const hasSevereRisk = /冲突|矛盾|倒挂|伪整改|断裂|不一致|严重|高风险|不合规|体外循环|误差|错误/.test(
+    `${parsed.logicReviewText} ${parsed.materialText}`
+  );
+  const logicToneCls = hasSevereRisk ? "is-danger" : "is-warning";
+
+  const swimlaneHtml = renderSwimlaneComparisonChart(parsed.systemItems, parsed.verifiedItems, esc);
+
+  const summaryHtml = parsed.summaryText
+    ? '<div class="dm-dt-summary">' +
+        '<span class="dm-dt-summary-label">脉络概括</span>' +
+        '<div class="dm-dt-summary-text">' +
+          applyDecorators(
+            parsed.summaryText
+              .split("\n")
+              .map((ln) => renderInlineMarkdown(ln, esc))
+              .join("<br />"),
+            decorators
+          ) +
+        "</div>" +
+      "</div>"
+    : "";
+
+  const logicHtml = parsed.logicReviewText
+    ? '<div class="dm-dt-alert ' + logicToneCls + '" data-dm-alert="logic-review">' +
+        '<div class="dm-dt-alert-head">' +
+          '<span class="dm-dt-alert-icon" aria-hidden="true">⚠</span>' +
+          '<span class="dm-dt-alert-title">时间线逻辑审核提醒</span>' +
+          '<span class="dm-dt-alert-tag">' + (hasSevereRisk ? "重点核查" : "请核对") + "</span>" +
+        "</div>" +
+        '<div class="dm-dt-alert-body">' +
+          applyDecorators(
+            parsed.logicReviewText
+              .split("\n")
+              .map((ln) => renderInlineMarkdown(ln, esc))
+              .join("<br />"),
+            decorators
+          ) +
+        "</div>" +
+      "</div>"
+    : "";
+
+  const materialHtml = parsed.materialText
+    ? '<div class="dm-dt-alert is-material" data-dm-alert="material-advice">' +
+        '<div class="dm-dt-alert-head">' +
+          '<span class="dm-dt-alert-icon" aria-hidden="true">📎</span>' +
+          '<span class="dm-dt-alert-title">佐证材料补充建议</span>' +
+          '<span class="dm-dt-alert-tag">佐证核验</span>' +
+        "</div>" +
+        '<div class="dm-dt-alert-body">' +
+          applyDecorators(
+            parsed.materialText
+              .split("\n")
+              .map((ln) => renderInlineMarkdown(ln, esc))
+              .join("<br />"),
+            decorators
+          ) +
+        "</div>" +
+      "</div>"
+    : "";
+
+  const alertsWrapHtml =
+    logicHtml || materialHtml
+      ? '<div class="dm-dt-alerts-grid">' + logicHtml + materialHtml + "</div>"
+      : "";
+
+  const aiBannerHtml =
+    '<div class="dm-ai-audit-banner" data-dm-ai-notice="true">' +
+      '<span class="dm-ai-audit-icon" aria-hidden="true">!</span>' +
+      '<span class="dm-ai-audit-text"><strong>AI 生成内容审核提醒：</strong>以上双视角时间线、时长核算与逻辑提示均由 AI 辅助整理，请业务人员务必核对时间节点、单号及客观事实后再确认生成。</span>' +
+    "</div>";
+
+  const extraHtml =
+    parsed.extraText && parsed.systemItems.length === 0 && parsed.verifiedItems.length === 0
+      ? '<div class="dm-dt-extra">' + applyDecorators(renderInlineMarkdown(parsed.extraText, esc), decorators) + "</div>"
+      : "";
+
+  const payload = {
+    title,
+    systemCount: parsed.systemItems.length,
+    verifiedCount: parsed.verifiedItems.length,
+    summary: parsed.summaryText,
+    logicReview: parsed.logicReviewText,
+    materialAdvice: parsed.materialText,
+    hasSevereRisk
+  };
+
+  const showActions = props.showActions !== false && !isStreaming;
+  const confirmLabel = props.confirmLabel || "确认无误，生成原因说明";
+  const supplementLabel = props.supplementLabel || "补充佐证信息或材料";
+
+  const footerHtml = showActions
+    ? '<div class="dm-dt-foot">' +
+        '<span class="dm-dt-foot-hint">核对时间线与上方审核提醒无误后点击确认生成原因说明；有缺口可继续输入文字或粘贴截图补充</span>' +
+        '<div class="dm-dt-foot-actions">' +
+          '<button type="button" class="dm-btn" data-dm-action="supplement-timeline" data-dm-payload="' + encodePayload(payload) + '">' +
+            "<span>" + esc(supplementLabel) + "</span>" +
+          "</button>" +
+          '<button type="button" class="dm-btn dm-btn-primary" data-dm-action="confirm-timeline" data-dm-payload="' + encodePayload(payload) + '">' +
+            "<span>✓ " + esc(confirmLabel) + "</span>" +
+          "</button>" +
+        "</div>" +
+      "</div>"
+    : "";
+
+  return (
+    '<section class="dm-dual-timeline" data-dm-block="dual-timeline" data-dm-risk="' + (hasSevereRisk ? "danger" : "warning") + '">' +
+      '<div class="dm-dt-head">' +
+        '<div class="dm-dt-head-left">' +
+          '<span class="dm-dt-badge">双视角时间线对比</span>' +
+          '<span class="dm-dt-title">' + esc(title) + "</span>" +
+        "</div>" +
+        '<span class="dm-ai-notice-pill">AI 生成 · 请注意审核</span>' +
+      "</div>" +
+      aiBannerHtml +
+      extraHtml +
+      swimlaneHtml +
+      '<div class="dm-dt-tracks">' +
+        renderTrackColumn("system", systemTitle, "系统根据台账与明细看到的状态", parsed.systemItems, esc, decorators) +
+        renderTrackColumn("verified", verifiedTitle, "结合系统核查与人工了解还原的事件", parsed.verifiedItems, esc, decorators) +
+      "</div>" +
+      summaryHtml +
+      alertsWrapHtml +
+      footerHtml +
+    "</section>"
   );
 }
 
@@ -2217,8 +2940,8 @@ function detectStatusFromText(rawText, sectionTitle) {
   const isPrecheck = /预检/.test(title);
 
   // Order matters: check explicit negative/untriggered forms before positive substrings!
-  if (/不通过|审核不通过|预检不通过|驳回|退回|不符合|未通过/.test(plain)) {
-    const label = /预检不通过/.test(plain) || isPrecheck
+  if (/不通过|审核不通过|预检不通过|驳回|退回|不符合|未通过|建议修改|需修改|修改后再提交/.test(plain)) {
+    const label = /预检不通过|建议修改|修改后再提交/.test(plain) || isPrecheck
       ? "预检不通过"
       : /建议退回|退回/.test(plain) && !/驳回/.test(plain)
         ? "建议退回"
@@ -2276,9 +2999,9 @@ function parseVerdictBody(bodyText, sectionTitle, props) {
     if (!t) continue;
     const stripped = t.replace(/^[-*•]\s+/, "").trim();
 
-    // 1. Status line: 审核结论：驳回 / 回单预检结果：通过 / 规则触发结论：已触发...
+    // 1. Status line: 是否通过：通过/驳回 / 审核结论：驳回 / 回单预检结果：通过 / 规则触发结论：已触发...
     const statusM =
-      /^(?:\*\*)?(?:审核结论|审核结果|审单结论|回单预检结果|预检结论|预检结果|(?:更新后的)?规则触发结论|触发结论|当前状态|判定状态|结论状态)(?:\*\*)?\s*[：:]\s*(.+)$/.exec(
+      /^(?:\*\*)?(?:是否通过|审核是否通过|是否过审|审核结论|审核结果|审单结论|回单预检结果|预检结论|预检结果|(?:更新后的)?规则触发结论|触发结论|当前状态|判定状态|结论状态)(?:\*\*)?\s*[：:]\s*(.+)$/.exec(
         stripped
       );
     if (statusM && explicitStatusLineIdx === -1) {
@@ -2394,6 +3117,20 @@ function renderVerdictBannerBlock(section, ctx) {
       "</div>"
     : "";
 
+  const aiNoticeText =
+    typeof props.aiNotice === "string" && props.aiNotice.trim()
+      ? props.aiNotice.trim()
+      : "AI 辅助生成内容 · 请业务人员注意审核核对关键字段、时间与结论后再使用";
+  const aiNoticePillHtml = props.aiNotice
+    ? '<span class="dm-ai-notice-pill" title="' + esc(aiNoticeText) + '">AI 生成 · 请注意审核</span>'
+    : "";
+  const aiNoticeBannerHtml = props.aiNotice
+    ? '<div class="dm-ai-audit-banner" data-dm-ai-notice="true">' +
+        '<span class="dm-ai-audit-icon" aria-hidden="true">!</span>' +
+        '<span class="dm-ai-audit-text"><strong>AI 内容审核提醒：</strong>' + esc(aiNoticeText) + "</span>" +
+      "</div>"
+    : "";
+
   return (
     '<section class="dm-verdict-banner ' + parsed.meta.cls + '" data-dm-block="verdict-banner" data-dm-status="' + esc(parsed.tone) + '">' +
       '<div class="dm-verdict-head">' +
@@ -2402,10 +3139,12 @@ function renderVerdictBannerBlock(section, ctx) {
           "<span>" + esc(parsed.badge) + "</span>" +
         "</span>" +
         (title ? '<span class="dm-verdict-title">' + esc(title) + "</span>" : "") +
+        aiNoticePillHtml +
       "</div>" +
       tagsHtml +
       summaryHtml +
       metaHtml +
+      aiNoticeBannerHtml +
     "</section>"
   );
 }
@@ -2800,13 +3539,29 @@ function parseScenarios(bodyText) {
 
   function startNew(title, rawLine) {
     if (current) scenarios.push(current);
+    let cleanTitle = String(title || "").replace(/\*\*/g, "").replace(/^【|】$/g, "").trim();
+    const inlineRules = [];
+    // Extract leading inline rule qualifier like "(对应第1、2条规则)：场景名" or "（对应第N条规则）: 场景名"
+    const leadRuleM = /^[（(]([^）)\n]{2,28})[）)]\s*[：:.\-—]?\s*(.+)$/.exec(cleanTitle);
+    if (leadRuleM && /规则|全部/.test(leadRuleM[1])) {
+      inlineRules.push(...splitRules(leadRuleM[1]));
+      cleanTitle = leadRuleM[2].trim();
+    } else {
+      // Also support trailing "(对应第N条规则)"
+      const tailRuleM = /^(.+?)\s*[（(]([^）)\n]{2,28})[）)]$/.exec(cleanTitle);
+      if (tailRuleM && /规则|全部/.test(tailRuleM[2])) {
+        inlineRules.push(...splitRules(tailRuleM[2]));
+        cleanTitle = tailRuleM[1].trim();
+      }
+    }
     current = {
       index: scenarios.length + 1,
-      title: title.replace(/\*\*/g, "").replace(/^【|】$/g, "").trim(),
-      rules: [],
+      title: cleanTitle,
+      rules: inlineRules,
       problem: "",
       rootCause: "",
       measure: "",
+      basis: "",
       extraLines: [],
       rawLines: [rawLine]
     };
@@ -2878,11 +3633,17 @@ function parseScenarios(bodyText) {
       continue;
     }
 
+    const basisM = /^(?:\*\*)?(?:参考依据|判断依据|政策依据|制度依据|规则依据)(?:\*\*)?\s*[：:]\s*(.+)$/.exec(stripped);
+    if (basisM) {
+      current.basis = current.basis ? current.basis + " " + basisM[1].trim() : basisM[1].trim();
+      continue;
+    }
+
     current.extraLines.push(stripped);
   }
 
   if (current) scenarios.push(current);
-  return scenarios.filter((sc) => sc.problem || sc.rootCause || sc.measure || sc.extraLines.length > 0);
+  return scenarios.filter((sc) => sc.problem || sc.rootCause || sc.measure || sc.basis || sc.extraLines.length > 0);
 }
 
 function renderScenarioCardsBlock(section, ctx) {
@@ -2890,18 +3651,33 @@ function renderScenarioCardsBlock(section, ctx) {
   const props = section.props || {};
   const title = props.title || section.title || "历史相似场景参考";
   const body = String(section.body || "").trim();
-  const actionLabel = props.actionLabel || "按此场景填写";
+  const actionLabel =
+    (ctx && ctx.options && ctx.options.scenarioActionLabel) || props.actionLabel || "按此场景填写";
   const scenarios = parseScenarios(body);
+
+  const canMatrix = scenarios.length >= 2;
+  const defaultView =
+    canMatrix && (props.defaultView === "matrix" || (ctx && ctx.options && ctx.options.scenarioView === "matrix"))
+      ? "matrix"
+      : "cards";
+
+  const viewToggleHtml = canMatrix
+    ? '<div class="dm-scenario-view-switch" role="group" aria-label="场景对比视图切换">' +
+        '<button type="button" class="dm-view-tab' + (defaultView === "cards" ? " is-active" : "") + '" data-dm-action="switch-scenario-view" data-dm-scenario-target="cards">卡片并排</button>' +
+        '<button type="button" class="dm-view-tab' + (defaultView === "matrix" ? " is-active" : "") + '" data-dm-action="switch-scenario-view" data-dm-scenario-target="matrix">横向对比矩阵</button>' +
+      "</div>"
+    : "";
 
   const headerHtml =
     props.showHeader === false || !title
       ? ""
-      : '<div class="dm-sem-head">' +
+      : '<div class="dm-sem-head dm-scenario-section-head">' +
           '<span class="dm-sem-badge" style="color:var(--dm-color-brand)">' +
             '<span class="dm-sem-icon" aria-hidden="true">◈</span>' +
             "<span>" + esc(title) + "</span>" +
           "</span>" +
           '<span class="dm-sem-rule" style="background:linear-gradient(90deg, rgba(11,122,105,0.58) 0%, rgba(11,122,105,0.12) 100%)" aria-hidden="true"></span>' +
+          viewToggleHtml +
         "</div>";
 
   if (scenarios.length === 0) {
@@ -2925,6 +3701,7 @@ function renderScenarioCardsBlock(section, ctx) {
         problem: sc.problem,
         rootCause: sc.rootCause,
         measure: sc.measure,
+        basis: sc.basis,
         rawText: sc.rawLines.join("\n")
       };
 
@@ -2960,6 +3737,14 @@ function renderScenarioCardsBlock(section, ctx) {
           "</div>"
         );
       }
+      if (sc.basis) {
+        rows.push(
+          '<div class="dm-scenario-row">' +
+            '<span class="dm-scenario-row-label row-basis">参考依据</span>' +
+            '<span class="dm-scenario-row-val">' + applyDecorators(renderInlineMarkdown(sc.basis, esc), ctx && ctx.decorators) + "</span>" +
+          "</div>"
+        );
+      }
       if (rows.length === 0 && sc.extraLines.length > 0) {
         rows.push(
           '<div class="dm-p">' + applyDecorators(renderInlineMarkdown(sc.extraLines.join(" "), esc), ctx && ctx.decorators) + "</div>"
@@ -2984,10 +3769,116 @@ function renderScenarioCardsBlock(section, ctx) {
     })
     .join("");
 
+  // Build horizontal comparison matrix when >=2 scenarios exist
+  let matrixHtml = "";
+  if (canMatrix) {
+    const dimDefs = [
+      {
+        key: "rules",
+        label: "对应规则",
+        cls: "row-rule",
+        hasAny: scenarios.some((sc) => sc.rules.length > 0),
+        renderCell: (sc) =>
+          sc.rules.length > 0
+            ? sc.rules.map((r) => '<span class="dm-scenario-rule-pill">' + esc(r) + "</span>").join(" ")
+            : '<span class="dm-matrix-empty">—</span>'
+      },
+      {
+        key: "problem",
+        label: "问题情况",
+        cls: "row-problem",
+        hasAny: scenarios.some((sc) => Boolean(sc.problem)),
+        renderCell: (sc) =>
+          sc.problem
+            ? applyDecorators(renderInlineMarkdown(sc.problem, esc), ctx && ctx.decorators)
+            : '<span class="dm-matrix-empty">—</span>'
+      },
+      {
+        key: "rootCause",
+        label: "根因原因",
+        cls: "row-cause",
+        hasAny: scenarios.some((sc) => Boolean(sc.rootCause)),
+        renderCell: (sc) =>
+          sc.rootCause
+            ? applyDecorators(renderInlineMarkdown(sc.rootCause, esc), ctx && ctx.decorators)
+            : '<span class="dm-matrix-empty">—</span>'
+      },
+      {
+        key: "measure",
+        label: "处置措施",
+        cls: "row-measure",
+        hasAny: scenarios.some((sc) => Boolean(sc.measure)),
+        renderCell: (sc) =>
+          sc.measure
+            ? applyDecorators(renderInlineMarkdown(sc.measure, esc), ctx && ctx.decorators)
+            : '<span class="dm-matrix-empty">—</span>'
+      },
+      {
+        key: "basis",
+        label: "参考依据",
+        cls: "row-basis",
+        hasAny: scenarios.some((sc) => Boolean(sc.basis)),
+        renderCell: (sc) =>
+          sc.basis
+            ? applyDecorators(renderInlineMarkdown(sc.basis, esc), ctx && ctx.decorators)
+            : '<span class="dm-matrix-empty">—</span>'
+      }
+    ].filter((d) => d.hasAny);
+
+    const headCols = scenarios
+      .map((sc, idx) => {
+        const payload = {
+          index: idx + 1,
+          title: sc.title,
+          rules: sc.rules,
+          problem: sc.problem,
+          rootCause: sc.rootCause,
+          measure: sc.measure,
+          basis: sc.basis,
+          rawText: sc.rawLines.join("\n")
+        };
+        return (
+          '<th class="dm-matrix-col-head" data-dm-scenario-index="' + (idx + 1) + '">' +
+            '<div class="dm-matrix-col-title-row">' +
+              '<span class="dm-scenario-index">场景 ' + (idx + 1) + "</span>" +
+              '<button type="button" class="dm-btn dm-btn-brand dm-btn-xs" data-dm-action="select-scenario" data-dm-payload="' + encodePayload(payload) + '">' +
+                "<span>" + esc(actionLabel) + "</span>" +
+              "</button>" +
+            "</div>" +
+            '<div class="dm-matrix-col-name">' + esc(sc.title) + "</div>" +
+          "</th>"
+        );
+      })
+      .join("");
+
+    const bodyRows = dimDefs
+      .map((dim) => {
+        const cells = scenarios
+          .map((sc) => '<td class="dm-matrix-cell">' + dim.renderCell(sc) + "</td>")
+          .join("");
+        return (
+          "<tr>" +
+            '<th scope="row" class="dm-matrix-dim-cell"><span class="dm-scenario-row-label ' + dim.cls + '">' + esc(dim.label) + "</span></th>" +
+            cells +
+          "</tr>"
+        );
+      })
+      .join("");
+
+    matrixHtml =
+      '<div class="dm-scenario-matrix-wrap">' +
+        '<table class="dm-scenario-matrix">' +
+          "<thead><tr><th class=\"dm-matrix-corner\">对比维度</th>" + headCols + "</tr></thead>" +
+          "<tbody>" + bodyRows + "</tbody>" +
+        "</table>" +
+      "</div>";
+  }
+
   return (
-    '<section class="dm-scenario-wrap" data-dm-block="scenario-cards">' +
+    '<section class="dm-scenario-wrap" data-dm-block="scenario-cards" data-dm-scenario-view="' + defaultView + '">' +
       headerHtml +
-      '<div class="dm-scenario-list">' + cardsHtml + "</div>" +
+      '<div class="dm-scenario-list' + (canMatrix ? " dm-scenario-grid" : "") + '">' + cardsHtml + "</div>" +
+      matrixHtml +
     "</section>"
   );
 }
@@ -3061,12 +3952,32 @@ function parseChecklistItems(bodyText) {
   };
 }
 
+function extractChecklistShortTitle(text) {
+  const clean = String(text || "").replace(/\*\*/g, "").trim();
+  const colonIdx = clean.search(/[：:]/);
+  if (colonIdx > 0 && colonIdx <= 28) {
+    return clean.slice(0, colonIdx).trim();
+  }
+  return clean.length > 24 ? clean.slice(0, 24) + "…" : clean;
+}
+
 function renderChecklistCardBlock(section, ctx) {
   const esc = (ctx && ctx.escapeHtml) || escapeHtml;
   const props = section.props || {};
   const title = props.title || section.title || "待核实事项清单";
   const progressLabel = props.label || props.progressLabel || (/待补充|缺失/.test(title) ? "已补充" : "已核实");
   const tone = props.tone || (/待补充|缺失/.test(title) ? "warning" : "brand");
+  const optsEditable = ctx && ctx.options && ctx.options.editableChecklist;
+  const editable =
+    optsEditable !== undefined
+      ? Boolean(optsEditable)
+      : props.editable !== undefined
+        ? Boolean(props.editable)
+        : false;
+  const inputPlaceholder =
+    props.inputPlaceholder || "填写本项核实到的实际情况、流程编号或办理时间（选填，填写后自动勾选）…";
+  const submitLabel = props.submitLabel || "提交补充信息并核实";
+  const fillLabel = props.fillLabel || "填入下方输入框";
   const body = String(section.body || "").trim();
   const parsed = parseChecklistItems(body);
 
@@ -3099,11 +4010,27 @@ function renderChecklistCardBlock(section, ctx) {
       const itemCls = "dm-checklist-item" + (it.checked ? " is-checked" : "");
       const tagHtml = it.tag ? '<span class="dm-checklist-tag ' + it.tagCls + '">' + esc(it.tag) + "</span>" : "";
       const contentHtml = applyDecorators(renderInlineMarkdown(it.text, esc), ctx && ctx.decorators);
+      const shortTitle = extractChecklistShortTitle(it.text);
+      const inputHtml = editable
+        ? '<div class="dm-checklist-input-wrap">' +
+            '<textarea class="dm-checklist-input" rows="1" data-dm-check-input="true" data-dm-check-index="' +
+              it.index +
+              '" data-dm-check-title="' +
+              escapeAttr(shortTitle) +
+              '" data-dm-check-text="' +
+              escapeAttr(it.text) +
+              '" placeholder="' +
+              escapeAttr(inputPlaceholder) +
+              '"></textarea>' +
+          "</div>"
+        : "";
       return (
-        '<li class="' + itemCls + '">' +
+        '<li class="' + itemCls + '" data-dm-check-row="' + it.index + '">' +
           '<label class="dm-checklist-label">' +
             '<input type="checkbox" class="dm-checklist-checkbox" data-dm-check-item="true" data-dm-check-index="' +
               it.index +
+              '" data-dm-check-title="' +
+              escapeAttr(shortTitle) +
               '" data-dm-check-text="' +
               escapeAttr(it.text) +
               '"' +
@@ -3111,6 +4038,7 @@ function renderChecklistCardBlock(section, ctx) {
             " />" +
             '<span class="dm-checklist-content">' + tagHtml + contentHtml + "</span>" +
           "</label>" +
+          inputHtml +
         "</li>"
       );
     })
@@ -3122,8 +4050,22 @@ function renderChecklistCardBlock(section, ctx) {
       "</div>"
     : "";
 
+  const footHtml = editable
+    ? '<div class="dm-checklist-foot">' +
+        '<span class="dm-checklist-foot-hint" data-dm-checklist-filled="true">在各项下方填写核实情况，支持逐条补充后一键提交核实</span>' +
+        '<div class="dm-checklist-foot-actions">' +
+          '<button type="button" class="dm-btn" data-dm-action="fill-checklist-feedback">' +
+            "<span>" + esc(fillLabel) + "</span>" +
+          "</button>" +
+          '<button type="button" class="dm-btn dm-btn-primary" data-dm-action="submit-checklist-feedback">' +
+            "<span>" + esc(submitLabel) + "</span>" +
+          "</button>" +
+        "</div>" +
+      "</div>"
+    : "";
+
   return (
-    '<section class="dm-checklist-card tone-' + esc(tone) + '" data-dm-block="checklist-card" data-dm-checklist-title="' + escapeAttr(title) + '" data-dm-progress-label="' + escapeAttr(progressLabel) + '">' +
+    '<section class="dm-checklist-card tone-' + esc(tone) + (editable ? " is-editable" : "") + '" data-dm-block="checklist-card" data-dm-checklist-title="' + escapeAttr(title) + '" data-dm-progress-label="' + escapeAttr(progressLabel) + '" data-dm-editable="' + (editable ? "1" : "0") + '">' +
       '<div class="dm-checklist-head">' +
         '<span class="dm-checklist-head-left">' +
           '<span class="dm-checklist-icon" aria-hidden="true">☑</span>' +
@@ -3136,6 +4078,7 @@ function renderChecklistCardBlock(section, ctx) {
       '<div class="dm-checklist-bar"><div class="dm-checklist-bar-fill" data-dm-checklist-bar="true" style="width:' + pct + '%;"></div></div>' +
       leadHtml +
       '<ul class="dm-checklist-list">' + listHtml + "</ul>" +
+      footHtml +
     "</section>"
   );
 }
@@ -3220,31 +4163,53 @@ function renderDraftCardBlock(section, ctx) {
     tone: isReject ? "danger" : "brand"
   };
 
+  const aiNoticeText =
+    typeof props.aiNotice === "string" && props.aiNotice.trim()
+      ? props.aiNotice.trim()
+      : "以上原因说明由 AI 辅助生成，复制提交前请务必核对关键对象、流程单号、时间与时长是否准确";
+  const aiNoticeHtml = props.aiNotice
+    ? '<span class="dm-ai-notice-pill" title="' + esc(aiNoticeText) + '">AI 生成 · 请注意审核</span>'
+    : "";
+  const aiNoticeBannerHtml = props.aiNotice
+    ? '<div class="dm-ai-audit-banner" data-dm-ai-notice="true">' +
+        '<span class="dm-ai-audit-icon" aria-hidden="true">!</span>' +
+        '<span class="dm-ai-audit-text"><strong>AI 内容审核提醒：</strong>' + esc(aiNoticeText) + "</span>" +
+      "</div>"
+    : "";
+
+  const footHint =
+    props.hint ||
+    (plainText.includes("[") || plainText.includes("【")
+      ? "高亮项可按实际核实情况替换后直接提交"
+      : extraActions.length > 0
+        ? "可直接复制或一键应用到表单"
+        : "");
+
   const footActionsHtml =
-    extraActions.length > 0
+    extraActions.length > 0 || footHint
       ? '<div class="dm-draft-foot">' +
-          '<span class="dm-draft-foot-hint">' +
-            esc(props.hint || (plainText.includes("[") || plainText.includes("【") ? "高亮项可按实际核实情况替换后直接提交" : "可直接复制或一键应用到表单")) +
-          "</span>" +
-          '<div class="dm-draft-foot-actions">' +
-            extraActions
-              .map((act) => {
-                const btnCls =
-                  act.variant === "primary"
-                    ? "dm-btn dm-btn-primary"
-                    : act.variant === "danger"
-                      ? "dm-btn dm-btn-danger"
-                      : act.variant === "brand"
-                        ? "dm-btn dm-btn-brand"
-                        : "dm-btn";
-                return (
-                  '<button type="button" class="' + btnCls + '" data-dm-action="' + escapeAttr(act.action) + '" data-dm-payload="' + encodePayload(payload) + '">' +
-                    "<span>" + esc(act.label) + "</span>" +
-                  "</button>"
-                );
-              })
-              .join("") +
-          "</div>" +
+          '<span class="dm-draft-foot-hint">' + esc(footHint) + "</span>" +
+          (extraActions.length > 0
+            ? '<div class="dm-draft-foot-actions">' +
+                extraActions
+                  .map((act) => {
+                    const btnCls =
+                      act.variant === "primary"
+                        ? "dm-btn dm-btn-primary"
+                        : act.variant === "danger"
+                          ? "dm-btn dm-btn-danger"
+                          : act.variant === "brand"
+                            ? "dm-btn dm-btn-brand"
+                            : "dm-btn";
+                    return (
+                      '<button type="button" class="' + btnCls + '" data-dm-action="' + escapeAttr(act.action) + '" data-dm-payload="' + encodePayload(payload) + '">' +
+                        "<span>" + esc(act.label) + "</span>" +
+                      "</button>"
+                    );
+                  })
+                  .join("") +
+              "</div>"
+            : "") +
         "</div>"
       : "";
 
@@ -3258,6 +4223,7 @@ function renderDraftCardBlock(section, ctx) {
         '<div class="dm-draft-head-left">' +
           '<span class="dm-draft-badge">' + esc(badge) + "</span>" +
           '<span class="dm-draft-title">' + esc(title) + "</span>" +
+          aiNoticeHtml +
         "</div>" +
         '<div class="dm-draft-head-actions">' +
           '<button type="button" class="dm-btn ' + (isReject ? "dm-btn-danger" : "dm-btn-brand") + '" data-dm-action="copy" data-dm-copy-text="' + escapeAttr(plainText) + '" data-dm-payload="' + encodePayload(payload) + '">' +
@@ -3266,6 +4232,7 @@ function renderDraftCardBlock(section, ctx) {
         "</div>" +
       "</div>" +
       '<div class="dm-draft-body">' + displayHtml + "</div>" +
+      aiNoticeBannerHtml +
       footActionsHtml +
     "</section>"
   );
@@ -3433,6 +4400,7 @@ function renderSemSectionBlock(section, ctx) {
 
 
 
+
 function registerBuiltinBlocks() {
   registerBlock("verdict-banner", renderVerdictBannerBlock);
   registerBlock("collapsible-report", renderCollapsibleReportBlock);
@@ -3444,6 +4412,7 @@ function registerBuiltinBlocks() {
   registerBlock("callout", renderCalloutBlock);
   registerBlock("process-timeline", renderProcessTimelineBlock);
   registerBlock("citation-chips", renderCitationChipsBlock);
+  registerBlock("dual-timeline", renderDualTimelineBlock);
 }
 
   /* ---- src/presets/order-audit.js ---- */
@@ -3455,20 +4424,36 @@ const orderAuditPreset = {
   name: "order-audit",
   label: "稽查审单研判助理",
   description: "面向工单审核与自动研判：结论摘要卡 + 默认折叠详报 + 退回话术卡 + 研判四宫格 + 折叠依据详情。",
+  splitLabels: { left: "客观核验与完整报告", right: "审单结论、修改建议与研判" },
   decorators: { citations: true, statusChips: true, delivery: false },
   splitCodeDelivery: false,
   collapseLongCode: true,
   defaultSectionBlock: "sem-section",
   sections: [
     {
+      match: /^(?:待补充的原因说明|待确认的工单字段|缺失原因说明)/,
+      block: "callout",
+      props: { tone: "question", splitColumn: "right" }
+    },
+    {
       match: /^(?:审核结论|审核结果|审单结论|初步审核结论|回单审核结论)/,
       block: "verdict-banner",
-      props: {}
+      props: { aiNotice: true, splitColumn: "right" }
+    },
+    {
+      match: /^(?:缺失信息与闭环风险提示|缺失与闭环风险提示|缺失信息、材料与逻辑闭环风险提示|风险与缺失提示)/,
+      block: "callout",
+      props: { tone: "conflict", badge: "缺失与闭环风险提示", aiNotice: true, splitColumn: "right" }
+    },
+    {
+      match: /^(?:合理修改建议|修改建议|补充修改建议|基于研判规则库的修改建议)/,
+      block: "callout",
+      props: { tone: "suggestion", badge: "合理修改建议", splitColumn: "right" }
     },
     {
       match: /^(?:完整审核报告|详细审核报告|审核详情|审核明细报告|审核报告)/,
       block: "collapsible-report",
-      props: { defaultOpen: false, streamingLabel: "正在生成分析详情…" }
+      props: { defaultOpen: false, streamingLabel: "正在生成分析详情…", splitColumn: "left" }
     },
     {
       match: /^(?:退回建议话术|驳回建议话术|退回话术|退回整改话术|建议退回话术)/,
@@ -3477,33 +4462,35 @@ const orderAuditPreset = {
         tone: "danger",
         badge: "退回话术",
         actions: ["fill-reject"],
-        hint: "可直接一键复制或填入审单退回意见框"
+        aiNotice: true,
+        hint: "可直接一键复制或填入审单退回意见框；内容由 AI 生成，发送前请注意审核",
+        splitColumn: "right"
       }
     },
     {
       match: /^(?:研判结论|工单研判结论|综合研判结论)/,
       block: "metric-grid",
-      props: { cols: 4, showHeader: true }
+      props: { cols: 4, showHeader: true, splitColumn: "right" }
     },
     {
       match: /^(?:研判与依据详情|研判详情|研判依据详情|依据与研判详情|完整研判报告)/,
       block: "collapsible-report",
-      props: { defaultOpen: false, streamingLabel: "正在生成研判与依据详情…" }
+      props: { defaultOpen: false, streamingLabel: "正在生成研判与依据详情…", splitColumn: "left" }
     },
     {
       match: /^(?:问题描述情况|规则触发情况)/,
       block: "verdict-banner",
-      props: {}
+      props: { splitColumn: "left" }
     },
     {
       match: /^(?:整改路径|整改建议|处置建议)/,
       block: "sem-section",
-      props: { semanticKey: "remediation" }
+      props: { semanticKey: "remediation", splitColumn: "right" }
     },
     {
       match: /^(?:补充提醒|注意事项|操作提示|温馨提示)/,
       block: "callout",
-      props: { tone: "tip" }
+      props: { tone: "tip", splitColumn: "right" }
     }
   ]
 };
@@ -3516,7 +4503,8 @@ const orderAuditPreset = {
 const fieldGuidePreset = {
   name: "field-guide",
   label: "基层回单引导助理",
-  description: "面向基层班组回单填写引导：触发摘要卡 + 待补充/核实勾选清单 + 历史相似场景卡 + 一段话回单交付卡 + 预检结论卡。",
+  description: "面向基层班组回单填写引导：触发摘要卡 + 后台隐式匹配后的一句定结论场景甄别确认 + 精准分层信息补充说明 + 核实确认说明 + 一段话回单交付卡 + 预检结论卡。",
+  splitLabels: { left: "工单核验与事实基准", right: "场景甄别、信息补充与完整回单" },
   decorators: { citations: true, statusChips: true, delivery: false },
   splitCodeDelivery: false,
   collapseLongCode: false,
@@ -3525,47 +4513,114 @@ const fieldGuidePreset = {
     {
       match: /^(?:问题描述情况|问题描述核查|规则触发情况|问题核查情况)/,
       block: "verdict-banner",
-      props: {}
+      props: {
+        aiNotice: "以上问题描述由 AI 辅助整理，仅帮助了解当前异常情况，请注意审核核对客观字段与时长",
+        splitColumn: "left"
+      }
+    },
+    {
+      match: /^(?:异常与核实时间线对照|系统与核实时间线对照|时间线对照|异常与核实时间线|双轨时间线对照|核实时间线对照)/,
+      block: "dual-timeline",
+      props: { splitColumn: "right" }
+    },
+    {
+      match: /^(?:时间线逻辑审核|时间线审核提醒|逻辑与佐证校验提示|核实风险提醒)/,
+      block: "callout",
+      props: { tone: "conflict", badge: "时间线逻辑审核提醒", aiNotice: true, splitColumn: "right" }
+    },
+    {
+      match: /^(?:佐证材料补充建议|材料补充建议|建议补充佐证材料)/,
+      block: "callout",
+      props: { tone: "warning", badge: "佐证材料补充建议", splitColumn: "right" }
+    },
+    {
+      match: /^(?:为您生成的原因说明|生成的原因说明|原因说明草稿|通用原因说明|为您整理的一段话回单|整理后的回单内容)/,
+      block: "draft-card",
+      props: {
+        tone: "brand",
+        badge: "原因说明",
+        actions: [],
+        aiNotice: "以上原因说明由 AI 辅助生成，复制粘贴前请务必核对关键对象标识、单号、起止时间与差错影响周期",
+        hint: "已组合成自然连贯的一段规范原因说明，点击右上角一键复制粘贴即可",
+        splitColumn: "right"
+      }
+    },
+    {
+      match: /^(?:工单异常情况简明说明|工单有无异常简明说明|异常情况简明说明|工单异常简明判断)/,
+      block: "callout",
+      props: { tone: "info", badge: "工单异常简明说明", aiNotice: true, splitColumn: "right" }
+    },
+    {
+      match: /^(?:场景甄别确认|一句定结论确认|场景判断确认|当前工单场景确认)/,
+      block: "callout",
+      props: { tone: "brand", badge: "场景甄别确认", splitColumn: "right" }
+    },
+    {
+      match: /^(?:信息补充说明|信息补充引导|补充信息引导|进一步信息补充)/,
+      block: "callout",
+      props: { tone: "brand", badge: "信息补充说明", splitColumn: "right" }
+    },
+    {
+      match: /^(?:场景方向引导|场景补充引导|围绕所选场景补充|请顺着以下方向补充)/,
+      block: "callout",
+      props: { tone: "brand", badge: "场景方向引导", splitColumn: "right" }
+    },
+    {
+      match: /^(?:核实信息梳理与确认说明|核实情况确认|核实说明与追问|反馈核对与确认说明)/,
+      block: "callout",
+      props: { tone: "info", badge: "核实确认说明", splitColumn: "right" }
+    },
+    {
+      match: /^(?:已核实与待补条件|待补充的核实条件|条件核对清单|必填条件清单)/,
+      block: "checklist-card",
+      props: { progressLabel: "已满足", tone: "warning", editable: true, splitColumn: "right" }
+    },
+    {
+      match: /^(?:重点提醒与问题|风险与问题提醒|重要提醒与问题|问题与提醒|核对提醒与问题)/,
+      block: "callout",
+      props: { tone: "warning", badge: "重点提醒与问题", aiNotice: true, splitColumn: "right" }
     },
     {
       match: /^(?:待补充的工单信息|待补充信息|缺失工单信息|缺失字段清单|待补全字段)/,
       block: "checklist-card",
-      props: { progressLabel: "已补充", tone: "warning" }
+      props: { progressLabel: "已补充", tone: "warning", editable: true, splitColumn: "right" }
     },
     {
       match: /^(?:历史相似场景参考|历史相似场景|相似场景参考|典型相似案例|相似历史案例)/,
       block: "scenario-cards",
-      props: { actionLabel: "按此场景填写" }
+      props: { actionLabel: "按此场景填写", splitColumn: "left" }
     },
     {
       match: /^(?:建议补充核实的信息|建议核实信息|需核实事项|现场核实清单|建议核实清单)/,
       block: "checklist-card",
-      props: { progressLabel: "已核实", tone: "brand" }
+      props: { progressLabel: "已核实", tone: "brand", editable: true, splitColumn: "right" }
     },
     {
-      match: /^(?:一段话回单参考模板|为您整理的一段话回单|回单参考模板|回单话术参考|整理后的回单内容)/,
+      match: /^(?:一段话回单参考模板|回单参考模板|回单话术参考)/,
       block: "draft-card",
       props: {
         tone: "brand",
         badge: "回单模板",
-        actions: ["fill-draft", "precheck-draft"],
-        hint: "可一键复制、直接填入回单框，或提交回单预检"
+        actions: [],
+        aiNotice: true,
+        hint: "可直接一键复制粘贴；内容由 AI 生成，提交前请注意审核核对",
+        splitColumn: "right"
       }
     },
     {
       match: /^(?:回单预检结果|预检结果|回单预检结论|预检结论)/,
       block: "verdict-banner",
-      props: {}
+      props: { aiNotice: true, splitColumn: "right" }
     },
     {
       match: /^(?:完整预检详情|预检明细报告|详细核验报告)/,
       block: "collapsible-report",
-      props: { defaultOpen: false, streamingLabel: "正在生成预检详情…" }
+      props: { defaultOpen: false, streamingLabel: "正在生成预检详情…", splitColumn: "left" }
     },
     {
       match: /^(?:补充提醒|填写提示|注意事项|温馨提示)/,
       block: "callout",
-      props: { tone: "tip" }
+      props: { tone: "tip", splitColumn: "right" }
     }
   ]
 };
@@ -3648,6 +4703,7 @@ const orderTestPreset = {
   name: "order-test",
   label: "工单测试助理",
   description: "兼容工作台全套工单测试卡片（暂未进入研判/问题描述触发横幅/一致性分析/研判四宫格/依据解读/整改路径/案例总结）。",
+  splitLabels: { left: "规则触发与现状梳理", right: "一致性分析、研判结论与整改" },
   decorators: { citations: true, statusChips: true, delivery: false },
   splitCodeDelivery: false,
   collapseLongCode: true,
@@ -3656,52 +4712,52 @@ const orderTestPreset = {
     {
       match: /^(?:暂未进入工单研判|暂停工单研判|未进入工单研判|暂不进入研判)/,
       block: "sem-section",
-      props: { semanticKey: "gate_hold", hideTitle: true }
+      props: { semanticKey: "gate_hold", hideTitle: true, splitColumn: "left" }
     },
     {
       match: /^(?:待确认的工单字段|工单字段确认|待核对字段|字段识别确认)/,
       block: "sem-section",
-      props: { semanticKey: "question", badge: "待确认的工单字段", hideTitle: true }
+      props: { semanticKey: "question", badge: "待确认的工单字段", hideTitle: true, splitColumn: "left" }
     },
     {
       match: /^(?:问题描述与原因说明一致性(?:分析|比对|报告)?|原因说明一致性(?:分析|比对|报告)?|问题描述一致性(?:分析|比对))/,
       block: "sem-section",
-      props: { semanticKey: "cause_consistency", hideTitle: true }
+      props: { semanticKey: "cause_consistency", hideTitle: true, splitColumn: "right" }
     },
     {
       match: /^(?:问题描述情况|问题描述结论|问题描述(?:核查)?|规则触发情况|触发核验结论)/,
       block: "sem-section",
-      props: { semanticKey: "problem_desc", withTriggerBanner: true, hideTitle: true }
+      props: { semanticKey: "problem_desc", withTriggerBanner: true, hideTitle: true, splitColumn: "left" }
     },
     {
       match: /^(?:规则背景与(?:触发)?现状梳理|规则与现状梳理|触发规则现状梳理|现状梳理|规则与口径解析|规则说明)/,
       block: "sem-section",
-      props: { semanticKey: "rule_context", hideTitle: true }
+      props: { semanticKey: "rule_context", hideTitle: true, splitColumn: "left" }
     },
     {
       match: /^(?:研判结论|工单研判结论|综合研判结论)/,
       block: "sem-section",
-      props: { semanticKey: "judge_result", withVerdictGrid: true, cols: 4, hideTitle: true }
+      props: { semanticKey: "judge_result", withVerdictGrid: true, cols: 4, hideTitle: true, splitColumn: "right" }
     },
     {
       match: /^(?:依据解读|政策与制度依据|政策依据|制度依据|分类与整改依据|研判依据|依据说明)/,
       block: "sem-section",
-      props: { semanticKey: "evidence", hideTitle: true }
+      props: { semanticKey: "evidence", hideTitle: true, splitColumn: "right" }
     },
     {
       match: /^(?:整改路径|整改建议与路径|整改措施与路径|整改方案|整改措施|处置路径)/,
       block: "sem-section",
-      props: { semanticKey: "remediation", hideTitle: true }
+      props: { semanticKey: "remediation", hideTitle: true, splitColumn: "right" }
     },
     {
       match: /^(?:案例总结|测试案例总结|待优化案例总结)/,
       block: "sem-section",
-      props: { semanticKey: "case_handoff", hideTitle: true }
+      props: { semanticKey: "case_handoff", hideTitle: true, splitColumn: "right" }
     },
     {
       match: /^(?:补充提醒|格式提醒|温馨提示|操作提示|注意事项)/,
       block: "sem-section",
-      props: { semanticKey: "tip", hideTitle: true }
+      props: { semanticKey: "tip", hideTitle: true, splitColumn: "right" }
     }
   ]
 };
@@ -3916,6 +4972,12 @@ function renderMessage(markdown, options = {}) {
   baseCtx.hasFormalResult = hasSections;
 
   const renderedBlocks = [];
+  const renderedEntries = [];
+  const pushBlock = (html, splitCol = "full") => {
+    if (!html) return;
+    renderedBlocks.push(html);
+    renderedEntries.push({ html, splitCol });
+  };
 
   // 1. Handle Preamble (leading text before first section or entire message when no sections)
   if (parsed.preamble) {
@@ -3934,7 +4996,7 @@ function renderMessage(markdown, options = {}) {
 
         if (isProcessLike) {
           if (opts.omitLeadingProcess) return;
-          renderedBlocks.push(
+          pushBlock(
             renderBlockByType(
               "process-timeline",
               {
@@ -3943,24 +5005,27 @@ function renderMessage(markdown, options = {}) {
                 props: { isStreaming, hasResult: true, activeThought }
               },
               baseCtx
-            )
+            ),
+            "full"
           );
         } else {
           const tipRes = extractInlineTipSentence(joined);
           if (tipRes.mainText) {
-            renderedBlocks.push(
+            pushBlock(
               '<div class="dm-natural-flow">' +
                 applyDecorators(renderMarkdown(normalizePlainKvLines(tipRes.mainText), esc, { isStreaming }), decorators) +
-              "</div>"
+              "</div>",
+              "full"
             );
           }
           if (tipRes.tipText) {
-            renderedBlocks.push(
+            pushBlock(
               renderBlockByType(
                 "callout",
                 { title: tipRes.tipLabel || "补充提醒", body: tipRes.tipBody || tipRes.tipText, props: { tone: "tip" } },
                 baseCtx
-              )
+              ),
+              "right"
             );
           }
         }
@@ -3971,7 +5036,7 @@ function renderMessage(markdown, options = {}) {
         if (preset && preset.splitCodeDelivery && sg.kind === "code" && isSubstantialCodeFence(sg.text)) {
           prevProse = leadProseParts.join("\n");
           flushLead();
-          renderedBlocks.push(
+          pushBlock(
             renderBlockByType(
               "sem-section",
               {
@@ -3980,7 +5045,8 @@ function renderMessage(markdown, options = {}) {
                 props: { semanticKey: "delivery", hideTitle: false }
               },
               baseCtx
-            )
+            ),
+            "full"
           );
         } else {
           leadProseParts.push(sg.text);
@@ -3996,7 +5062,7 @@ function renderMessage(markdown, options = {}) {
 
       if (!hasCode && (hasExplicitProcess || (isStreaming && looksLikeProcessProgressText(parsed.preamble)))) {
         if (!opts.omitLeadingProcess) {
-          renderedBlocks.push(
+          pushBlock(
             renderBlockByType(
               "process-timeline",
               {
@@ -4005,17 +5071,19 @@ function renderMessage(markdown, options = {}) {
                 props: { isStreaming, hasResult: false, activeThought }
               },
               baseCtx
-            )
+            ),
+            "full"
           );
         }
       } else {
         if (activeThought) {
-          renderedBlocks.push(
+          pushBlock(
             renderBlockByType(
               "process-timeline",
               { title: "思考与处理过程", body: "", props: { isStreaming: true, hasResult: false, activeThought } },
               baseCtx
-            )
+            ),
+            "full"
           );
         }
         const naturalBody = applyDecorators(
@@ -4025,16 +5093,17 @@ function renderMessage(markdown, options = {}) {
           }),
           decorators
         );
-        renderedBlocks.push('<div class="dm-natural-flow">' + naturalBody + "</div>");
+        pushBlock('<div class="dm-natural-flow">' + naturalBody + "</div>", "full");
       }
     }
   } else if (activeThought && !hasSections) {
-    renderedBlocks.push(
+    pushBlock(
       renderBlockByType(
         "process-timeline",
         { title: "思考与处理过程", body: "", props: { isStreaming: true, hasResult: false, activeThought } },
         baseCtx
-      )
+      ),
+      "full"
     );
   }
 
@@ -4087,6 +5156,8 @@ function renderMessage(markdown, options = {}) {
         }
       }
 
+      const splitCol = mergedProps.splitColumn || "left";
+
       // Split substantial KB code blocks inside non-delivery sections when preset.splitCodeDelivery is enabled
       if (
         preset &&
@@ -4104,16 +5175,17 @@ function renderMessage(markdown, options = {}) {
             const sg = segs[i];
             if (sg.kind === "code" && isSubstantialCodeFence(sg.text)) {
               if (proseParts.length > 0) {
-                renderedBlocks.push(
+                pushBlock(
                   renderBlockByType(
                     blockType,
                     Object.assign({}, sec, { body: proseParts.join("\n\n"), props: mergedProps }),
                     baseCtx
-                  )
+                  ),
+                  splitCol
                 );
                 proseParts.length = 0;
               }
-              renderedBlocks.push(
+              pushBlock(
                 renderBlockByType(
                   "sem-section",
                   {
@@ -4123,7 +5195,8 @@ function renderMessage(markdown, options = {}) {
                     isLast: sec.isLast && i === segs.length - 1
                   },
                   baseCtx
-                )
+                ),
+                "full"
               );
             } else {
               lastProse = sg.text;
@@ -4131,39 +5204,72 @@ function renderMessage(markdown, options = {}) {
             }
           }
           if (proseParts.length > 0) {
-            renderedBlocks.push(
+            pushBlock(
               renderBlockByType(
                 blockType,
                 Object.assign({}, sec, { body: proseParts.join("\n\n"), props: mergedProps }),
                 baseCtx
-              )
+              ),
+              splitCol
             );
           }
           continue;
         }
       }
 
-      renderedBlocks.push(
+      pushBlock(
         renderBlockByType(
           blockType,
           Object.assign({}, sec, { body: secBody, props: mergedProps }),
           baseCtx
-        )
+        ),
+        splitCol
       );
     }
 
     for (let t = 0; t < trailingTips.length; t++) {
-      renderedBlocks.push(
+      pushBlock(
         renderBlockByType(
           "callout",
           { title: "回复指引", body: trailingTips[t], props: { tone: "tip", badge: "回复指引" } },
           baseCtx
-        )
+        ),
+        "right"
       );
     }
   }
 
-  const stackHtml = '<div class="dm-stack">' + renderedBlocks.filter(Boolean).join("") + "</div>";
+  let stackHtml = "";
+  if (opts.layout === "split") {
+    const fullTop = renderedEntries.filter((e) => e.splitCol === "full").map((e) => e.html);
+    const leftCols = renderedEntries.filter((e) => e.splitCol === "left").map((e) => e.html);
+    const rightCols = renderedEntries.filter((e) => e.splitCol === "right").map((e) => e.html);
+
+    if (leftCols.length > 0 && rightCols.length > 0) {
+      const splitLabels = (preset && preset.splitLabels) || {
+        left: "事实核验与参考",
+        right: "核实填报与结论"
+      };
+      const topHtml = fullTop.length > 0 ? '<div class="dm-split-top dm-stack">' + fullTop.join("") + "</div>" : "";
+      stackHtml =
+        topHtml +
+        '<div class="dm-split-layout" data-dm-layout="split">' +
+          '<div class="dm-split-col dm-split-col-left">' +
+            '<div class="dm-split-col-head"><span class="dm-split-col-dot is-left"></span><span>' + esc(splitLabels.left) + "</span></div>" +
+            '<div class="dm-stack">' + leftCols.join("") + "</div>" +
+          "</div>" +
+          '<div class="dm-split-col dm-split-col-right">' +
+            '<div class="dm-split-col-head"><span class="dm-split-col-dot is-right"></span><span>' + esc(splitLabels.right) + "</span></div>" +
+            '<div class="dm-stack">' + rightCols.join("") + "</div>" +
+          "</div>" +
+        "</div>";
+    } else {
+      stackHtml = '<div class="dm-stack">' + renderedBlocks.filter(Boolean).join("") + "</div>";
+    }
+  } else {
+    stackHtml = '<div class="dm-stack">' + renderedBlocks.filter(Boolean).join("") + "</div>";
+  }
+
   const finalHtml = wrapOutput(stackHtml, opts, presetName);
 
   if (opts.container) {
@@ -4183,8 +5289,14 @@ function mountRenderedHtml(containerEl, html, opts) {
     onAction: opts.onAction,
     onCopy: opts.onCopy,
     onChecklistChange: opts.onChecklistChange,
+    onChecklistInput: opts.onChecklistInput,
+    onChecklistSubmit: opts.onChecklistSubmit,
+    onChecklistFill: opts.onChecklistFill,
     onSelectScenario: opts.onSelectScenario,
-    onToggle: opts.onToggle
+    onToggle: opts.onToggle,
+    onConfirmTimeline: opts.onConfirmTimeline,
+    onSupplementTimeline: opts.onSupplementTimeline,
+    onCustomAction: opts.onCustomAction
   });
   boundCleanups.set(containerEl, unbind);
   return unbind;
@@ -4311,7 +5423,7 @@ const DifyMessageKitPlugin = {
   }
 };
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 registerBuiltinBlocks();
 registerBuiltinPresets();
 
@@ -4356,6 +5468,7 @@ export {
   renderCalloutBlock,
   renderProcessTimelineBlock,
   renderCitationChipsBlock,
+  renderDualTimelineBlock,
   orderAuditPreset,
   fieldGuidePreset,
   kbOptimizerPreset,

@@ -13,6 +13,7 @@ import { renderSemSectionBlock } from "./sem-section.js";
 import { renderCalloutBlock, renderBodyWithInlineCallouts } from "./callout.js";
 import { renderProcessTimelineBlock } from "./process-timeline.js";
 import { renderCitationChipsBlock } from "./citation-chips.js";
+import { renderDualTimelineBlock } from "./dual-timeline.js";
 
 export function registerBuiltinBlocks() {
   registerBlock("verdict-banner", renderVerdictBannerBlock);
@@ -25,6 +26,7 @@ export function registerBuiltinBlocks() {
   registerBlock("callout", renderCalloutBlock);
   registerBlock("process-timeline", renderProcessTimelineBlock);
   registerBlock("citation-chips", renderCitationChipsBlock);
+  registerBlock("dual-timeline", renderDualTimelineBlock);
 }
 
 export {
@@ -40,5 +42,6 @@ export {
   renderCalloutBlock,
   renderBodyWithInlineCallouts,
   renderProcessTimelineBlock,
-  renderCitationChipsBlock
+  renderCitationChipsBlock,
+  renderDualTimelineBlock
 };

@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import {
   VERSION,
   renderMessage,
+  mountMessage,
+  normalizeGluedHeadings,
   bindInteractions,
   registerBlock,
   registerPreset,
@@ -23,7 +25,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 /* ==========================================================================
    1. Registry & Built-in Blocks / Presets Sanity
    ========================================================================== */
-test("registers all 10 built-in atomic blocks and 4 domain presets (+ auto)", () => {
+test("registers all 11 built-in atomic blocks and 4 domain presets (+ auto)", () => {
   const blocks = listBlocks();
   const expectedBlocks = [
     "verdict-banner",
@@ -35,7 +37,8 @@ test("registers all 10 built-in atomic blocks and 4 domain presets (+ auto)", ()
     "sem-section",
     "callout",
     "process-timeline",
-    "citation-chips"
+    "citation-chips",
+    "dual-timeline"
   ];
   for (const b of expectedBlocks) {
     assert.ok(blocks.includes(b), `Missing built-in block: ${b}`);
@@ -70,6 +73,26 @@ test("Block #1 verdict-banner: 5 status tones + multi-colored content type capsu
   const tagHtml = renderMessage(samples[0].md, { preset: "auto" });
   assert.ok(tagHtml.includes("dm-verdict-tag"), "should render tag capsules");
   assert.ok(tagHtml.includes("回单规范性") && tagHtml.includes("佐证完整"));
+
+  // Regression: 是否通过：通过 must not be misclassified as reject even if summary mentions 退回/不符合
+  const auditPassMd = [
+    "### 审核结论",
+    "- **是否通过**：**通过**",
+    "- **审核内容类型**：格式合规、逻辑与现象一致",
+    "- **审核摘要**：原因说明要素齐全，无须退回重写，不存在不符合规范情形。"
+  ].join("\n");
+  const auditPassHtml = renderMessage(auditPassMd, { preset: "order-audit" });
+  assert.ok(auditPassHtml.includes('data-dm-status="pass"'), "是否通过：通过 must stay pass");
+  assert.ok(!auditPassHtml.includes("是否通过："), "status line should be consumed, not leaked into meta");
+
+  // Regression: 预检结论 建议修改后再提交 must classify as reject
+  const precheckFailMd = [
+    "### 回单预检结果",
+    "- **预检结论**：**预检不通过（建议修改后再提交）**",
+    "- **核查要点**：缺少业务流程号与生效复核状态。"
+  ].join("\n");
+  const precheckFailHtml = renderMessage(precheckFailMd, { preset: "field-guide" });
+  assert.ok(precheckFailHtml.includes('data-dm-status="reject"'), "预检不通过/建议修改后再提交 must render reject");
 });
 
 test("Block #2 collapsible-report: default collapsed, open directive, and streaming placeholder", () => {
@@ -156,6 +179,52 @@ test("Block #4 scenario-cards: structured 3-row cards + select-scenario payload"
   assert.ok(html.includes("问题情况") && html.includes("根因原因") && html.includes("处置措施"));
   assert.ok(html.includes('data-dm-action="select-scenario"'));
   assert.ok(html.includes("按此场景填写"));
+
+  // Regression: inline （对应第N条规则） capsule extraction + 参考依据 4th row + 重点提醒与问题 / 已核实与待补条件
+  const inlineSceneMd = [
+    "### 历史相似场景参考",
+    "- **场景1（对应第1、2条规则）：业务变更漏同步台账**",
+    "  - 问题情况：系统档案参数仍保留旧值。",
+    "  - 根因原因：前期受理变更未同步刷新。",
+    "  - 处置措施：发起现行档案变更流程更正。",
+    "  - 参考依据：档案管理与变更规范。",
+    "",
+    "### 已核实与待补条件",
+    "- [x] 偏差原因：已说明",
+    "- [ ] 【待补】业务流程号：请补充",
+    "",
+    "### 重点提醒与问题",
+    "- 切勿填写后台修改历史记录等违规做法。"
+  ].join("\n");
+  const inlineHtml = renderMessage(inlineSceneMd, { preset: "field-guide" });
+  assert.ok(inlineHtml.includes("对应第1") && inlineHtml.includes("dm-scenario-rule-pill"), "inline rule should become pill");
+  assert.ok(inlineHtml.includes("业务变更漏同步台账"));
+  assert.ok(inlineHtml.includes("row-basis") && inlineHtml.includes("档案管理与变更规范"), "参考依据 row must render");
+  assert.ok(inlineHtml.includes('data-dm-block="checklist-card"'), "已核实与待补条件 should render checklist");
+  assert.ok(inlineHtml.includes('data-dm-block="callout"') && inlineHtml.includes("重点提醒与问题"), "重点提醒与问题 should render callout");
+
+  // Scenario-first conversational flow: custom actionLabel + 场景方向引导 + 核实信息梳理与确认说明
+  const guidedMd = [
+    "### 历史相似场景参考",
+    "- **场景1（对应第1条规则）：场景甲**",
+    "  - 问题情况：现象甲",
+    "  - 根因原因：根因甲",
+    "  - 处置措施：措施甲",
+    "",
+    "### 场景方向引导",
+    "顺着场景1方向把现场与系统情况直接告诉我即可。",
+    "",
+    "### 核实信息梳理与确认说明",
+    "已掌握事实与处置措施梳理如下，请确认无误后再为您拼出完整原因说明。"
+  ].join("\n");
+  const guidedHtml = renderMessage(guidedMd, {
+    preset: "field-guide",
+    editableChecklist: false,
+    scenarioActionLabel: "选择此场景"
+  });
+  assert.ok(guidedHtml.includes("选择此场景"));
+  assert.ok(guidedHtml.includes("场景方向引导"));
+  assert.ok(guidedHtml.includes("核实确认说明"));
 });
 
 test("Block #5 checklist-card: checkboxes, required badges, and progress summary", () => {
@@ -174,19 +243,89 @@ test("Block #5 checklist-card: checkboxes, required badges, and progress summary
   assert.ok(html.includes('data-dm-check-item="true"'));
 });
 
-test("Block #6 draft-card: copy button, placeholder highlight, and custom footer actions", () => {
+test("Block #6 draft-card: copy-only cause explanation without precheck + explicit custom footer actions", () => {
   const md = [
-    "### 一段话回单参考模板",
-    "经核查，该户于 [请填写日期] 换表，实际倍率 【待补充】，已完成整改。"
+    "### 为您生成的原因说明",
+    "1、异常概况：户号 [请填写户号] 异常。",
+    "2、原因分析：系统数据与核查一致。",
+    "3、后续处置措施和结果：已更正生效。",
+    "4、差错影响周期：2026-01-01—2026-01-10。",
+    "",
+    "### 工单异常情况简明说明",
+    "综合明细数据质量（可正常生成问题描述）与业务反馈判断：本稽查工单存在异常，且存在线下办理未走系统流程的体外循环情形。"
   ].join("\n");
 
   const html = renderMessage(md, { preset: "field-guide" });
   assert.ok(html.includes('data-dm-block="draft-card"'));
   assert.ok(html.includes('data-dm-action="copy"'));
-  assert.ok(html.includes('data-dm-action="fill-draft"'));
-  assert.ok(html.includes('data-dm-action="precheck-draft"'));
+  assert.ok(!html.includes('data-dm-action="precheck-draft"'), "field-guide final cause explanation must not expose precheck button");
   assert.ok(html.includes("dm-draft-placeholder"));
-  assert.ok(html.includes("一键复制") && html.includes("填入回单框") && html.includes("提交预检"));
+  assert.ok(html.includes("一键复制"));
+  assert.ok(html.includes('data-dm-ai-notice="true"'));
+  assert.ok(html.includes("dm-ai-audit-banner"));
+  assert.ok(html.includes("工单异常简明说明"));
+  assert.ok(html.includes("体外循环"));
+
+  // Explicit directive still supports custom footer actions when needed
+  const customMd = [
+    '<!-- dm:draft actions="fill-draft,precheck-draft" -->',
+    "### 自定义草稿",
+    "测试内容 【待补充】。"
+  ].join("\n");
+  const customHtml = renderMessage(customMd, { preset: "auto" });
+  assert.ok(customHtml.includes('data-dm-action="fill-draft"'));
+  assert.ok(customHtml.includes('data-dm-action="precheck-draft"'));
+});
+
+test("Block #11 dual-timeline: visual swimlane comparison (system state span vs user multi-events), prominent logic & material alerts, AI banner & confirm buttons", () => {
+  const md = [
+    "### 异常与核实时间线对照",
+    "#### 系统视角时间线",
+    "- **2025-11-04 ~ 2026-05-05**｜【区间】持续滞留待用状态：系统台账在该区间仅呈单一待用状态〔来源：系统数据〕",
+    "- **2026-05-05**｜稽查检出异常：工单明细检出超期〔来源：系统数据〕",
+    "",
+    "#### 用户核实时间线",
+    "- **2025-11-04**｜拆回入库：设备拆回入库〔来源：系统数据〕",
+    "- **2025-11-05 ~ 2026-05-04**｜【区间】系统模块故障卡滞：多次尝试发起报废流程受阻〔来源：人工核实〕",
+    "- **2026-05-12**｜报废流程办结：已完成报废审批闭环〔来源：系统核查〕",
+    "",
+    "- **时间线概括**：系统仅见单一待用区间，用户核实还原了期间模块故障卡滞与最终报废办结全过程。",
+    "- **时间线逻辑审核**：核验 2025-11-04 至 2026-05-05 历时 182 天（6 个月零 1 天），逻辑自洽。",
+    "- **佐证材料补充建议**：建议留存报废流程办结截图备查，故障期间无系统日志属客观不可得非必须项。"
+  ].join("\n");
+
+  const html = renderMessage(md, { preset: "field-guide" });
+  assert.ok(html.includes('data-dm-block="dual-timeline"'));
+  assert.ok(html.includes('data-dm-swimlane="true"'), "should render proportional swimlane comparison chart");
+  assert.ok(html.includes("dm-swim-bar is-system"), "should render system stagnant state span bar");
+  assert.ok(html.includes('data-dm-track="anomaly"'));
+  assert.ok(html.includes('data-dm-track="verified"'));
+  assert.ok(html.includes("系统视角时间线"));
+  assert.ok(html.includes("用户核实时间线"));
+  assert.ok(html.includes('data-dm-alert="logic-review"'));
+  assert.ok(html.includes('data-dm-alert="material-advice"'));
+  assert.ok(html.includes("时间线逻辑审核提醒"));
+  assert.ok(html.includes("佐证材料补充建议"));
+  assert.ok(html.includes("dm-ai-audit-banner"));
+  assert.ok(html.includes('data-dm-action="confirm-timeline"'));
+  assert.ok(html.includes('data-dm-action="supplement-timeline"'));
+  assert.ok(html.includes("dm-dt-source tone-l1"));
+  assert.ok(html.includes("dm-dt-source tone-l2"));
+  assert.ok(html.includes("dm-dt-source tone-l3"));
+
+  // Order audit prominent risk callout & AI banner
+  const auditRiskMd = [
+    "### 审核结论",
+    "- **是否通过**：**通过**",
+    "- **审核内容类型**：格式合规、含非必须材料提示",
+    "- **审核摘要**：自然一段话要素齐备，历史原单客观不可得，准予通过。",
+    "",
+    "### 缺失信息与闭环风险提示",
+    "- **客观不可得材料（非必须项）**：早期单号系统升级已丢失。"
+  ].join("\n");
+  const auditRiskHtml = renderMessage(auditRiskMd, { preset: "order-audit" });
+  assert.ok(auditRiskHtml.includes("缺失与闭环风险提示"));
+  assert.ok(auditRiskHtml.includes("dm-ai-audit-banner"));
 });
 
 test("Block #7 sem-section & Block #8 callout: semantic tones, inline callouts, and GH callouts", () => {
@@ -466,4 +605,180 @@ test("Visual gallery demo/index.html references dist assets and has valid inline
     // Parse inline JS with vm.Script to catch any syntax error early
     assert.doesNotThrow(() => new vm.Script(m[1]), "demo inline JS must parse with zero syntax errors");
   }
+});
+
+/* ==========================================================================
+   9. Editable Checklist Inputs, Horizontal Scenario Matrix & Split Layout
+   ========================================================================== */
+test("Editable checklist renders per-item feedback inputs and submit/fill action buttons", () => {
+  const md = [
+    "### 建议补充核实的信息",
+    "1. 【必填】**偏差产生原因**：核实业务变更环节。",
+    "2. 【必填】**合规流程编号**：提供变更流程号与生效状态。"
+  ].join("\n");
+
+  const html = renderMessage(md, { preset: "field-guide" });
+  assert.ok(html.includes("dm-checklist-card tone-brand is-editable"));
+  assert.ok(html.includes('data-dm-check-input="true"'));
+  assert.ok(html.includes('data-dm-check-title="偏差产生原因"'));
+  assert.ok(html.includes('data-dm-action="submit-checklist-feedback"'));
+  assert.ok(html.includes('data-dm-action="fill-checklist-feedback"'));
+  assert.ok(html.includes("提交补充信息并核实"));
+
+  const readOnlyHtml = renderMessage(md, { preset: "field-guide", editableChecklist: false });
+  assert.ok(!readOnlyHtml.includes('data-dm-check-input="true"'));
+});
+
+test("Scenario cards >= 2 render side-by-side grid + horizontal comparison matrix switcher", () => {
+  const md = [
+    "### 历史相似场景参考",
+    "- **场景1（对应第1条规则）：场景甲**",
+    "  - 问题情况：现象甲",
+    "  - 根因原因：根因甲",
+    "  - 处置措施：措施甲",
+    "- **场景2（对应第1条规则）：场景乙**",
+    "  - 问题情况：现象乙",
+    "  - 根因原因：根因乙",
+    "  - 处置措施：措施乙"
+  ].join("\n");
+
+  const html = renderMessage(md, { preset: "field-guide" });
+  assert.ok(html.includes("dm-scenario-grid"));
+  assert.ok(html.includes('data-dm-action="switch-scenario-view"'));
+  assert.ok(html.includes("dm-scenario-matrix"));
+  assert.ok(html.includes("横向对比矩阵"));
+  assert.ok(html.includes('data-dm-scenario-view="cards"'));
+
+  const matrixDefault = renderMessage(md, { preset: "field-guide", scenarioView: "matrix" });
+  assert.ok(matrixDefault.includes('data-dm-scenario-view="matrix"'));
+});
+
+test("Split comparison layout groups left/right semantic columns and falls back cleanly for single-side messages", () => {
+  const fullReplyMd = [
+    "### 问题描述情况",
+    "- **规则触发结论**：**已触发稽查规则**（命中第1条规则）",
+    "",
+    "### 历史相似场景参考",
+    "- **场景1（对应第1条规则）：台账漏改**",
+    "  - 问题情况：参数未更新",
+    "  - 根因原因：漏操作",
+    "  - 处置措施：变更更正",
+    "",
+    "### 建议补充核实的信息",
+    "1. 【必填】**流程编号**：补充流程号",
+    "",
+    "### 一段话回单参考模板",
+    "经核实，用户 【请填写户号】 已完成更正。"
+  ].join("\n");
+
+  const splitHtml = renderMessage(fullReplyMd, { preset: "field-guide", layout: "split" });
+  assert.ok(splitHtml.includes('data-dm-layout="split"'));
+  assert.ok(splitHtml.includes("dm-split-col-left"));
+  assert.ok(splitHtml.includes("dm-split-col-right"));
+  assert.ok(splitHtml.includes("工单核验与事实基准"));
+  assert.ok(splitHtml.includes("场景甄别、信息补充与完整回单"));
+
+  // Implicit backend scenario match -> one-sentence conclusion question + info supplement guide
+  const implicitMd = [
+    "### 问题描述情况",
+    "- **规则触发结论**：**已触发稽查规则**（命中第1条规则）",
+    "",
+    "### 场景甄别确认",
+    "这笔工单的实际情况更像下面哪一种？",
+    "- **情形1**：前期变更未同步参数",
+    "",
+    "### 信息补充说明",
+    "请补充系统核查信息与现场原因说明。"
+  ].join("\n");
+  const implicitHtml = renderMessage(implicitMd, { preset: "field-guide", layout: "split" });
+  assert.ok(implicitHtml.includes("场景甄别确认"));
+  assert.ok(implicitHtml.includes("信息补充说明"));
+  assert.ok(implicitHtml.includes('data-dm-layout="split"'));
+
+  const legacyInfoHtml = renderMessage("### 信息补充引导\n请补充核查情况。", { preset: "field-guide" });
+  assert.ok(legacyInfoHtml.includes("信息补充说明"));
+
+  // Single-side message falls back gracefully to normal stack without empty half-screen
+  const singleSideMd = "### 问题描述情况\n- **规则触发结论**：**未触发稽查规则**";
+  const fallbackHtml = renderMessage(singleSideMd, { preset: "field-guide", layout: "split" });
+  assert.ok(!fallbackHtml.includes('data-dm-layout="split"'));
+});
+
+/* ==========================================================================
+   v1.1.0 review fixes
+   ========================================================================== */
+test("mountMessage passes onConfirmTimeline / onSupplementTimeline through to interactions", () => {
+  const listeners = new Map();
+  const container = {
+    innerHTML: "",
+    addEventListener(type, fn) { listeners.set(type, fn); },
+    removeEventListener(type) { listeners.delete(type); },
+    contains() { return true; }
+  };
+  const confirmed = [];
+  const supplemented = [];
+  const unbind = mountMessage(container, "### 研判结论\n- 正常", {
+    onConfirmTimeline(p) { confirmed.push(p); },
+    onSupplementTimeline(p) { supplemented.push(p); }
+  });
+  assert.equal(typeof unbind, "function");
+  const mkBtn = (action) => {
+    const btn = {
+      classList: { add() {}, remove() {}, contains() { return false; } },
+      getAttribute(attr) {
+        if (attr === "data-dm-action") return action;
+        if (attr === "data-dm-payload") return JSON.stringify({ title: "t" });
+        return null;
+      },
+      closest(sel) { return sel === "[data-dm-action]" ? btn : null; }
+    };
+    return btn;
+  };
+  listeners.get("click")({ target: mkBtn("confirm-timeline") });
+  listeners.get("click")({ target: mkBtn("supplement-timeline") });
+  assert.equal(confirmed.length, 1);
+  assert.equal(confirmed[0].action, "confirm-timeline");
+  assert.equal(supplemented.length, 1);
+  assert.equal(supplemented[0].action, "supplement-timeline");
+  unbind();
+});
+
+test("normalizeGluedHeadings splits newly added field-guide / order-audit headings", () => {
+  const heads = [
+    "异常与核实时间线对照",
+    "为您生成的原因说明",
+    "工单异常情况简明说明",
+    "缺失信息与闭环风险提示",
+    "合理修改建议",
+    "已核实与待补条件",
+    "重点提醒与问题"
+  ];
+  for (const h of heads) {
+    const out = normalizeGluedHeadings("上一段结束。### " + h + "\n内容");
+    assert.ok(out.includes("上一段结束。\n\n### " + h), "should split glued heading: " + h);
+  }
+});
+
+test("dual-timeline lane bars never overflow the track (left + width <= 98%)", () => {
+  const md = [
+    "### 异常与核实时间线对照",
+    "#### 系统视角时间线",
+    "- **2025-01-01**｜起点：开始〔来源：系统数据〕",
+    "- **2026-04-15 ~ 2026-05-03**｜【区间】末尾短区间：靠近右端〔来源：系统数据〕",
+    "",
+    "#### 用户核实时间线",
+    "- **2025-01-02**｜核实：开始〔来源：人工核实〕",
+    "- **2026-04-28 ~ 2026-05-03**｜【区间】末尾区间：靠近右端〔来源：人工核实〕"
+  ].join("\n");
+  const html = renderMessage(md, { preset: "field-guide" });
+  const re = /class="dm-swim-bar[^"]*" style="left:([\d.]+)%;width:([\d.]+)%"/g;
+  let m;
+  let count = 0;
+  while ((m = re.exec(html))) {
+    count++;
+    const sum = Number(m[1]) + Number(m[2]);
+    assert.ok(sum <= 98.0001, "bar overflows track: left " + m[1] + " width " + m[2]);
+    assert.ok(Number(m[2]) > 0);
+  }
+  assert.ok(count >= 1, "expected at least one range bar");
 });

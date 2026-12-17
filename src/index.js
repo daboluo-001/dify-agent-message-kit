@@ -10,7 +10,7 @@ import { registerBuiltinPresets } from "./presets/index.js";
 registerBuiltinBlocks();
 registerBuiltinPresets();
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 
 export { escapeHtml, escapeAttr, sanitizeUrl } from "./core/escape.js";
 export { parseDirectiveLine } from "./core/directives.js";
@@ -56,7 +56,8 @@ export {
   renderSemSectionBlock,
   renderCalloutBlock,
   renderProcessTimelineBlock,
-  renderCitationChipsBlock
+  renderCitationChipsBlock,
+  renderDualTimelineBlock
 } from "./blocks/index.js";
 export {
   orderAuditPreset,

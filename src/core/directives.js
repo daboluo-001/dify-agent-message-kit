@@ -33,6 +33,8 @@ const DIRECTIVE_ALIAS_TO_BLOCK = {
   "process-timeline": "process-timeline",
   citations: "citation-chips",
   "citation-chips": "citation-chips",
+  timeline: "dual-timeline",
+  "dual-timeline": "dual-timeline",
   block: ""
 };
 

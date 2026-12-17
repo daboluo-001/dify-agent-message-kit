@@ -198,6 +198,10 @@ export function renderCalloutBlock(section, ctx) {
     ? applyDecorators(renderMarkdown(normalizePlainKvLines(body), esc, mdOpts), ctx && ctx.decorators)
     : "";
 
+  const aiNoticeHtml = props.aiNotice
+    ? '<span class="dm-ai-notice-pill" title="由 AI 辅助生成，请注意人工审核内容">AI 生成 · 请注意审核内容</span>'
+    : "";
+
   return (
     '<div class="dm-callout ' + meta.cls + '" data-dm-block="callout">' +
       '<div class="dm-callout-head">' +
@@ -205,6 +209,7 @@ export function renderCalloutBlock(section, ctx) {
           '<span class="dm-callout-icon" aria-hidden="true">' + meta.icon + "</span>" +
           "<span>" + esc(label) + "</span>" +
         "</span>" +
+        aiNoticeHtml +
       "</div>" +
       (bodyHtml ? '<div class="dm-callout-body">' + bodyHtml + "</div>" : "") +
     "</div>"

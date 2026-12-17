@@ -8,7 +8,8 @@ export type BuiltinBlockType =
   | "sem-section"
   | "callout"
   | "process-timeline"
-  | "citation-chips";
+  | "citation-chips"
+  | "dual-timeline";
 
 export type BuiltinPresetName =
   | "order-audit"
@@ -38,6 +39,8 @@ export interface PresetConfig {
   splitCodeDelivery?: boolean;
   collapseLongCode?: boolean;
   defaultSectionBlock?: BuiltinBlockType | (string & {});
+  /** Column headings for the split (left/right) comparison layout. */
+  splitLabels?: { left: string; right: string };
 }
 
 export interface PresetSummary {
@@ -84,22 +87,32 @@ export interface ScenarioActionPayload {
   problem: string;
   rootCause: string;
   measure: string;
+  /** 参考依据 / 判断依据 text collected from the scenario body ("" when absent). */
+  basis: string;
   rawText: string;
 }
 
 export interface ChecklistItemState {
   index: number;
+  title?: string;
   text: string;
   checked: boolean;
+  note?: string;
 }
 
 export interface ChecklistActionPayload {
   title: string;
   checkedCount: number;
+  filledCount?: number;
   totalCount: number;
   completed: boolean;
-  changedItem: ChecklistItemState;
+  changedItem?: ChecklistItemState;
   items: ChecklistItemState[];
+}
+
+export interface ChecklistFeedbackPayload extends ChecklistActionPayload {
+  action: "submit-checklist-feedback" | "fill-checklist-feedback";
+  formattedText: string;
 }
 
 export interface ToggleActionPayload {
@@ -114,7 +127,12 @@ export interface InteractionHandlers {
   onAction?: ActionCallback;
   onCopy?: (payload: CopyActionPayload) => void;
   onChecklistChange?: (payload: ChecklistActionPayload) => void;
+  onChecklistInput?: (payload: ChecklistActionPayload) => void;
+  onChecklistSubmit?: (payload: ChecklistFeedbackPayload) => void;
+  onChecklistFill?: (payload: ChecklistFeedbackPayload) => void;
   onSelectScenario?: (payload: ScenarioActionPayload) => void;
+  onConfirmTimeline?: (payload: Record<string, unknown>) => void;
+  onSupplementTimeline?: (payload: Record<string, unknown>) => void;
   onToggle?: (payload: ToggleActionPayload) => void;
   onCustomAction?: (payload: Record<string, unknown>) => void;
 }
@@ -125,6 +143,10 @@ export interface RenderMessageOptions extends InteractionHandlers {
   activeThought?: string;
   compact?: boolean;
   theme?: "default" | "compact";
+  layout?: "stack" | "split";
+  editableChecklist?: boolean;
+  scenarioView?: "cards" | "matrix";
+  scenarioActionLabel?: string;
   className?: string;
   wrapRoot?: boolean;
   defaultCollapseOpen?: boolean;
@@ -210,6 +232,9 @@ export function normalizeGluedHeadings(text: string): string;
 export function escapeHtml(str: unknown): string;
 export function escapeAttr(str: unknown): string;
 export function sanitizeUrl(url: unknown): string;
+
+/** Block #11: dual (system vs verified) timeline swimlane comparison. */
+export function renderDualTimelineBlock(section: SectionData, ctx?: Partial<RenderContext>): string;
 
 export function extractJudgeVerdictCards(bodyText: string): {
   cards: VerdictMetricCard[];

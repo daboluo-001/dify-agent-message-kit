@@ -79,31 +79,53 @@ export function renderDraftCardBlock(section, ctx) {
     tone: isReject ? "danger" : "brand"
   };
 
+  const aiNoticeText =
+    typeof props.aiNotice === "string" && props.aiNotice.trim()
+      ? props.aiNotice.trim()
+      : "以上原因说明由 AI 辅助生成，复制提交前请务必核对关键对象、流程单号、时间与时长是否准确";
+  const aiNoticeHtml = props.aiNotice
+    ? '<span class="dm-ai-notice-pill" title="' + esc(aiNoticeText) + '">AI 生成 · 请注意审核</span>'
+    : "";
+  const aiNoticeBannerHtml = props.aiNotice
+    ? '<div class="dm-ai-audit-banner" data-dm-ai-notice="true">' +
+        '<span class="dm-ai-audit-icon" aria-hidden="true">!</span>' +
+        '<span class="dm-ai-audit-text"><strong>AI 内容审核提醒：</strong>' + esc(aiNoticeText) + "</span>" +
+      "</div>"
+    : "";
+
+  const footHint =
+    props.hint ||
+    (plainText.includes("[") || plainText.includes("【")
+      ? "高亮项可按实际核实情况替换后直接提交"
+      : extraActions.length > 0
+        ? "可直接复制或一键应用到表单"
+        : "");
+
   const footActionsHtml =
-    extraActions.length > 0
+    extraActions.length > 0 || footHint
       ? '<div class="dm-draft-foot">' +
-          '<span class="dm-draft-foot-hint">' +
-            esc(props.hint || (plainText.includes("[") || plainText.includes("【") ? "高亮项可按实际核实情况替换后直接提交" : "可直接复制或一键应用到表单")) +
-          "</span>" +
-          '<div class="dm-draft-foot-actions">' +
-            extraActions
-              .map((act) => {
-                const btnCls =
-                  act.variant === "primary"
-                    ? "dm-btn dm-btn-primary"
-                    : act.variant === "danger"
-                      ? "dm-btn dm-btn-danger"
-                      : act.variant === "brand"
-                        ? "dm-btn dm-btn-brand"
-                        : "dm-btn";
-                return (
-                  '<button type="button" class="' + btnCls + '" data-dm-action="' + escapeAttr(act.action) + '" data-dm-payload="' + encodePayload(payload) + '">' +
-                    "<span>" + esc(act.label) + "</span>" +
-                  "</button>"
-                );
-              })
-              .join("") +
-          "</div>" +
+          '<span class="dm-draft-foot-hint">' + esc(footHint) + "</span>" +
+          (extraActions.length > 0
+            ? '<div class="dm-draft-foot-actions">' +
+                extraActions
+                  .map((act) => {
+                    const btnCls =
+                      act.variant === "primary"
+                        ? "dm-btn dm-btn-primary"
+                        : act.variant === "danger"
+                          ? "dm-btn dm-btn-danger"
+                          : act.variant === "brand"
+                            ? "dm-btn dm-btn-brand"
+                            : "dm-btn";
+                    return (
+                      '<button type="button" class="' + btnCls + '" data-dm-action="' + escapeAttr(act.action) + '" data-dm-payload="' + encodePayload(payload) + '">' +
+                        "<span>" + esc(act.label) + "</span>" +
+                      "</button>"
+                    );
+                  })
+                  .join("") +
+              "</div>"
+            : "") +
         "</div>"
       : "";
 
@@ -117,6 +139,7 @@ export function renderDraftCardBlock(section, ctx) {
         '<div class="dm-draft-head-left">' +
           '<span class="dm-draft-badge">' + esc(badge) + "</span>" +
           '<span class="dm-draft-title">' + esc(title) + "</span>" +
+          aiNoticeHtml +
         "</div>" +
         '<div class="dm-draft-head-actions">' +
           '<button type="button" class="dm-btn ' + (isReject ? "dm-btn-danger" : "dm-btn-brand") + '" data-dm-action="copy" data-dm-copy-text="' + escapeAttr(plainText) + '" data-dm-payload="' + encodePayload(payload) + '">' +
@@ -125,6 +148,7 @@ export function renderDraftCardBlock(section, ctx) {
         "</div>" +
       "</div>" +
       '<div class="dm-draft-body">' + displayHtml + "</div>" +
+      aiNoticeBannerHtml +
       footActionsHtml +
     "</section>"
   );
