@@ -42,6 +42,7 @@ const jsModulesInOrder = [
   "src/core/escape.js",
   "src/core/directives.js",
   "src/core/decorators.js",
+  "src/core/emphasis.js",
   "src/core/markdown.js",
   "src/core/parser.js",
   "src/core/registry.js",

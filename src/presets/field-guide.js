@@ -26,14 +26,14 @@ export const fieldGuidePreset = {
       props: { splitColumn: "right" }
     },
     {
-      match: /^(?:时间线逻辑审核|时间线审核提醒|逻辑与佐证校验提示|核实风险提醒)/,
+      match: /^(?:时间线逻辑审核|时间线逻辑核对|时间线审核提醒|时间线核对提示|逻辑与佐证校验提示|核实风险提醒)/,
       block: "callout",
-      props: { tone: "conflict", badge: "时间线逻辑审核提醒", aiNotice: true, splitColumn: "right" }
+      props: { tone: "tip", badge: "时间线核对提示", aiNotice: true, splitColumn: "right" }
     },
     {
-      match: /^(?:佐证材料补充建议|材料补充建议|建议补充佐证材料)/,
+      match: /^(?:佐证材料补充建议|佐证材料参考|材料补充建议|建议补充佐证材料)/,
       block: "callout",
-      props: { tone: "warning", badge: "佐证材料补充建议", splitColumn: "right" }
+      props: { tone: "info", badge: "佐证材料参考（可选非必须）", splitColumn: "right" }
     },
     {
       match: /^(?:为您生成的原因说明|生成的原因说明|原因说明草稿|通用原因说明|为您整理的一段话回单|整理后的回单内容)/,
@@ -43,7 +43,7 @@ export const fieldGuidePreset = {
         badge: "原因说明",
         actions: [],
         aiNotice: "以上原因说明由 AI 辅助生成，复制粘贴前请务必核对关键对象标识、单号、起止时间与差错影响周期",
-        hint: "已组合成自然连贯的一段规范原因说明，点击右上角一键复制粘贴即可",
+        hint: "已按四大章节整理完成，点击右上角一键复制粘贴即可",
         splitColumn: "right"
       }
     },

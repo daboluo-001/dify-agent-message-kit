@@ -31,7 +31,12 @@ function cleanDraftPlainText(bodyText) {
   if (nonEmpty.length > 0 && nonEmpty.every((l) => /^>\s?/.test(l.trim()))) {
     raw = lines.map((l) => l.trim().replace(/^>\s?/, "")).join("\n").trim();
   }
-  return raw;
+  // Defensively strip accidental trailing AI disclaimer lines so one-click copy stays clean
+  const cleanedLines = raw.split("\n").filter((l) => {
+    const s = l.trim().replace(/^[-*•]\s+/, "").trim();
+    return !/^(?:⚠|⚠️)?\s*(?:\*\*)?(?:AI\s*(?:内容)?审核(?:提醒|提示)|AI\s*生成提醒)(?:\*\*)?\s*[：:]/i.test(s);
+  });
+  return cleanedLines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function renderDraftBodyWithPlaceholders(plainText, esc) {
@@ -84,13 +89,7 @@ export function renderDraftCardBlock(section, ctx) {
       ? props.aiNotice.trim()
       : "以上原因说明由 AI 辅助生成，复制提交前请务必核对关键对象、流程单号、时间与时长是否准确";
   const aiNoticeHtml = props.aiNotice
-    ? '<span class="dm-ai-notice-pill" title="' + esc(aiNoticeText) + '">AI 生成 · 请注意审核</span>'
-    : "";
-  const aiNoticeBannerHtml = props.aiNotice
-    ? '<div class="dm-ai-audit-banner" data-dm-ai-notice="true">' +
-        '<span class="dm-ai-audit-icon" aria-hidden="true">!</span>' +
-        '<span class="dm-ai-audit-text"><strong>AI 内容审核提醒：</strong>' + esc(aiNoticeText) + "</span>" +
-      "</div>"
+    ? '<span class="dm-ai-notice-pill" data-dm-ai-notice="true" title="' + esc(aiNoticeText) + '">AI 生成 · 请注意审核</span>'
     : "";
 
   const footHint =
@@ -139,16 +138,15 @@ export function renderDraftCardBlock(section, ctx) {
         '<div class="dm-draft-head-left">' +
           '<span class="dm-draft-badge">' + esc(badge) + "</span>" +
           '<span class="dm-draft-title">' + esc(title) + "</span>" +
-          aiNoticeHtml +
         "</div>" +
         '<div class="dm-draft-head-actions">' +
+          aiNoticeHtml +
           '<button type="button" class="dm-btn ' + (isReject ? "dm-btn-danger" : "dm-btn-brand") + '" data-dm-action="copy" data-dm-copy-text="' + escapeAttr(plainText) + '" data-dm-payload="' + encodePayload(payload) + '">' +
             '<span data-dm-copy-label="true">一键复制</span>' +
           "</button>" +
         "</div>" +
       "</div>" +
       '<div class="dm-draft-body">' + displayHtml + "</div>" +
-      aiNoticeBannerHtml +
       footActionsHtml +
     "</section>"
   );

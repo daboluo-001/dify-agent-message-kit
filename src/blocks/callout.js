@@ -13,6 +13,7 @@ import {
 } from "../core/markdown.js";
 import { parseChatLinePrefix, classifyCalloutType } from "../core/parser.js";
 import { applyDecorators } from "../core/decorators.js";
+import { emphasizeKeyNoticeHtml } from "../core/emphasis.js";
 
 const CALLOUT_META = {
   conflict: { cls: "tone-conflict", fallbackTag: "风险冲突", icon: "▲" },
@@ -34,9 +35,11 @@ export function renderSubCalloutHtml(subType, parsed, followLines, ctx) {
 
   let html = '<div class="dm-callout ' + meta.cls + '" data-dm-block="callout">';
   if (shortBadge && !parsed.val && followLines.length > 0) {
-    const bodyHtml = applyDecorators(
-      renderMarkdown(normalizePlainKvLines(followLines.join("\n")), esc, mdOpts),
-      ctx && ctx.decorators
+    const bodyHtml = emphasizeKeyNoticeHtml(
+      applyDecorators(
+        renderMarkdown(normalizePlainKvLines(followLines.join("\n")), esc, mdOpts),
+        ctx && ctx.decorators
+      )
     );
     html +=
       '<div class="dm-callout-head"><span class="dm-callout-badge">' +
@@ -50,7 +53,7 @@ export function renderSubCalloutHtml(subType, parsed, followLines, ctx) {
         ? renderInlineMarkdown(parsed.val, esc)
         : ""
       : "<strong>" + esc(parsed.rawLabel) + "：</strong>" + renderInlineMarkdown(parsed.val, esc);
-    const inlineBody = applyDecorators(inlineRaw, ctx && ctx.decorators);
+    const inlineBody = emphasizeKeyNoticeHtml(applyDecorators(inlineRaw, ctx && ctx.decorators));
     html +=
       '<div class="dm-callout-lead">' +
         '<span class="dm-callout-badge">' +
@@ -60,9 +63,11 @@ export function renderSubCalloutHtml(subType, parsed, followLines, ctx) {
         (inlineBody ? '<span class="dm-callout-text">' + inlineBody + "</span>" : "") +
       "</div>";
     if (followLines.length > 0) {
-      const followHtml = applyDecorators(
-        renderMarkdown(normalizePlainKvLines(followLines.join("\n")), esc, mdOpts),
-        ctx && ctx.decorators
+      const followHtml = emphasizeKeyNoticeHtml(
+        applyDecorators(
+          renderMarkdown(normalizePlainKvLines(followLines.join("\n")), esc, mdOpts),
+          ctx && ctx.decorators
+        )
       );
       html += '<div class="dm-callout-body">' + followHtml + "</div>";
     }
@@ -178,9 +183,15 @@ export function renderCalloutBlock(section, ctx) {
   const lines = body ? body.split("\n") : [];
   const mdOpts = { isStreaming: Boolean(ctx && ctx.isStreaming) };
 
-  // If single short plain line, render compact lead layout
+  const aiNoticeHtml = props.aiNotice
+    ? '<span class="dm-ai-notice-pill" data-dm-ai-notice="true" title="由 AI 辅助生成，请注意人工审核内容">AI 生成 · 请注意审核</span>'
+    : "";
+
+  // If single short plain line, render compact lead layout (with top-right AI pill if configured)
   if (lines.length === 1 && !/^[-*•\d#>|`]|^```/.test(lines[0].trim())) {
-    const inlineHtml = applyDecorators(renderInlineMarkdown(lines[0].trim(), esc), ctx && ctx.decorators);
+    const inlineHtml = emphasizeKeyNoticeHtml(
+      applyDecorators(renderInlineMarkdown(lines[0].trim(), esc), ctx && ctx.decorators)
+    );
     return (
       '<div class="dm-callout ' + meta.cls + '" data-dm-block="callout">' +
         '<div class="dm-callout-lead">' +
@@ -189,17 +200,16 @@ export function renderCalloutBlock(section, ctx) {
             "<span>" + esc(label) + "</span>" +
           "</span>" +
           '<span class="dm-callout-text">' + inlineHtml + "</span>" +
+          aiNoticeHtml +
         "</div>" +
       "</div>"
     );
   }
 
   const bodyHtml = body
-    ? applyDecorators(renderMarkdown(normalizePlainKvLines(body), esc, mdOpts), ctx && ctx.decorators)
-    : "";
-
-  const aiNoticeHtml = props.aiNotice
-    ? '<span class="dm-ai-notice-pill" title="由 AI 辅助生成，请注意人工审核内容">AI 生成 · 请注意审核内容</span>'
+    ? emphasizeKeyNoticeHtml(
+        applyDecorators(renderMarkdown(normalizePlainKvLines(body), esc, mdOpts), ctx && ctx.decorators)
+      )
     : "";
 
   return (

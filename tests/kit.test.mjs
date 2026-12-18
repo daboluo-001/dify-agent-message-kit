@@ -243,13 +243,14 @@ test("Block #5 checklist-card: checkboxes, required badges, and progress summary
   assert.ok(html.includes('data-dm-check-item="true"'));
 });
 
-test("Block #6 draft-card: copy-only cause explanation without precheck + explicit custom footer actions", () => {
+test("Block #6 draft-card: copy-only cause explanation without precheck, top-right AI pill only & strips inline AI lines", () => {
   const md = [
     "### 为您生成的原因说明",
     "1、异常概况：户号 [请填写户号] 异常。",
-    "2、原因分析：系统数据与核查一致。",
+    "2、原因分析：系统数据与核查一致，原因清晰连贯。",
     "3、后续处置措施和结果：已更正生效。",
-    "4、差错影响周期：2026-01-01—2026-01-10。",
+    "4、差错影响周期：2026-01-01至2026-01-10。",
+    "⚠ AI 内容审核提醒：以上内容由 AI 生成，请核对。",
     "",
     "### 工单异常情况简明说明",
     "综合明细数据质量（可正常生成问题描述）与业务反馈判断：本稽查工单存在异常，且存在线下办理未走系统流程的体外循环情形。"
@@ -262,7 +263,9 @@ test("Block #6 draft-card: copy-only cause explanation without precheck + explic
   assert.ok(html.includes("dm-draft-placeholder"));
   assert.ok(html.includes("一键复制"));
   assert.ok(html.includes('data-dm-ai-notice="true"'));
-  assert.ok(html.includes("dm-ai-audit-banner"));
+  assert.ok(html.includes("dm-ai-notice-pill"), "should keep top-right AI notice pill");
+  assert.ok(!html.includes("dm-ai-audit-banner"), "full-width yellow AI audit banner must be removed");
+  assert.ok(!html.includes("⚠ AI 内容审核提醒"), "accidental inline AI disclaimer must be stripped from copyable draft body");
   assert.ok(html.includes("工单异常简明说明"));
   assert.ok(html.includes("体外循环"));
 
@@ -277,55 +280,81 @@ test("Block #6 draft-card: copy-only cause explanation without precheck + explic
   assert.ok(customHtml.includes('data-dm-action="precheck-draft"'));
 });
 
-test("Block #11 dual-timeline: visual swimlane comparison (system state span vs user multi-events), prominent logic & material alerts, AI banner & confirm buttons", () => {
+test("Block #11 dual-timeline: center vertical date spine with blank unmatched sides, continuous key-date dashed lines, bold key notices", () => {
   const md = [
     "### 异常与核实时间线对照",
     "#### 系统视角时间线",
+    "- **2025-11-04**｜状态变更：设备拆回入库〔来源：系统数据〕",
     "- **2025-11-04 ~ 2026-05-05**｜【区间】持续滞留待用状态：系统台账在该区间仅呈单一待用状态〔来源：系统数据〕",
     "- **2026-05-05**｜稽查检出异常：工单明细检出超期〔来源：系统数据〕",
     "",
     "#### 用户核实时间线",
-    "- **2025-11-04**｜拆回入库：设备拆回入库〔来源：系统数据〕",
-    "- **2025-11-05 ~ 2026-05-04**｜【区间】系统模块故障卡滞：多次尝试发起报废流程受阻〔来源：人工核实〕",
-    "- **2026-05-12**｜报废流程办结：已完成报废审批闭环〔来源：系统核查〕",
+    "- **2025-11-04**｜现场拆回：表龄到期现场拆回入库〔来源：人工核实〕",
+    "- **2025-11-04 ~ 2026-05-05**｜【区间】系统模块受阻：期间权限关闭导致流程无法办理〔来源：人工核实〕",
+    "- **2026-05-06**｜报废流程办结：已完成报废归档闭环〔来源：系统核查〕",
     "",
-    "- **时间线概括**：系统仅见单一待用区间，用户核实还原了期间模块故障卡滞与最终报废办结全过程。",
-    "- **时间线逻辑审核**：核验 2025-11-04 至 2026-05-05 历时 182 天（6 个月零 1 天），逻辑自洽。",
-    "- **佐证材料补充建议**：建议留存报废流程办结截图备查，故障期间无系统日志属客观不可得非必须项。"
+    "- **时间线概括**：系统仅见单一待用区间，用户核实还原了权限受限及最终归档全过程。",
+    "- **时间线逻辑审核**：各节点先后自洽、无时间倒挂，拆回至归档共183天，差错影响周期拟锁定为2025-11-04至2026-05-06，请核对起止日期。",
+    "- **佐证材料补充建议**：可参考留存流程做废归档记录截图及权限受限的相关说明材料；以上材料均为可选补充项，并非必须提供，无法获取时不影响生成原因说明。",
+    "请您核对上述双视角时间线，确认无误后点击下方确认按钮生成原因说明。"
   ].join("\n");
 
   const html = renderMessage(md, { preset: "field-guide" });
   assert.ok(html.includes('data-dm-block="dual-timeline"'));
-  assert.ok(html.includes('data-dm-swimlane="true"'), "should render proportional swimlane comparison chart");
-  assert.ok(html.includes("dm-swim-bar is-system"), "should render system stagnant state span bar");
+  assert.ok(html.includes('data-dm-swimlane="true"'), "should render horizontal swimlane chart");
+  assert.ok(html.includes('data-dm-ruler="true"'), "should render real-date ruler");
+  assert.ok(html.includes("dm-swim-vlines-layer"), "should draw continuous vertical dashed lines across lanes");
+  assert.ok(html.includes('data-dm-vline-date="2025-11-04"'));
+  assert.ok(html.includes('data-dm-vline-date="2026-05-05"'));
+  assert.ok(html.includes('data-dm-vline-date="2026-05-06"'));
+  assert.ok(!html.includes("2026-02-03"), "must NOT fabricate synthetic midpoint dates");
+  assert.ok(html.includes('data-dm-date-aligned="true"'), "should render centered vertical date comparison");
+  assert.ok(html.includes("纵向日期轴"));
+  assert.ok(html.includes('data-dm-date-row="2025-11-04"'));
+  assert.ok(html.includes('data-dm-date-row="2026-05-05"'));
+  assert.ok(html.includes('data-dm-date-row="2026-05-06"'));
+  // Unmatched sides MUST stay strictly blank without noisy placeholder text
+  assert.ok(html.includes('<div class="dm-dt-lane-cell is-verified is-blank" data-dm-empty-side="verified" aria-hidden="true"></div>'), "2026-05-05 right side must stay blank");
+  assert.ok(html.includes('<div class="dm-dt-lane-cell is-system is-blank" data-dm-empty-side="system" aria-hidden="true"></div>'), "2026-05-06 left side must stay blank");
+  assert.ok(!html.includes("该日期无额外核实记录"), "blank side must not render filler placeholder text");
+  assert.ok(html.includes("dm-swim-bar is-system"));
   assert.ok(html.includes('data-dm-track="anomaly"'));
   assert.ok(html.includes('data-dm-track="verified"'));
-  assert.ok(html.includes("系统视角时间线"));
-  assert.ok(html.includes("用户核实时间线"));
   assert.ok(html.includes('data-dm-alert="logic-review"'));
+  assert.ok(html.includes("dm-dt-alert is-calm"), "negated phrase '无时间倒挂' must stay calm");
   assert.ok(html.includes('data-dm-alert="material-advice"'));
-  assert.ok(html.includes("时间线逻辑审核提醒"));
-  assert.ok(html.includes("佐证材料补充建议"));
-  assert.ok(html.includes("dm-ai-audit-banner"));
+  assert.ok(html.includes("dm-dt-alert is-material-calm"));
+  assert.ok(html.includes("可选补充 · 非必须"));
+  // Key content in special reminders must be bolded
+  assert.ok(html.includes('<strong class="dm-key-em">共183天</strong>'));
+  assert.ok(html.includes('<strong class="dm-key-em">2025-11-04至2026-05-06</strong>'));
+  assert.ok(html.includes('<strong class="dm-key-em">流程做废归档记录截图</strong>'));
+  assert.ok(html.includes('<strong class="dm-key-em">可选补充项</strong>'));
+  assert.ok(html.includes('<strong class="dm-key-em">并非必须提供</strong>'));
+  assert.ok(!html.includes("请您核对上述双视角时间线"), "trailing closing prompt must not leak into material card");
+  assert.ok(html.includes("dm-ai-notice-pill"), "should keep top-right AI review badge");
+  assert.ok(!html.includes("dm-ai-audit-banner"), "must NOT render full-width yellow AI banner");
   assert.ok(html.includes('data-dm-action="confirm-timeline"'));
   assert.ok(html.includes('data-dm-action="supplement-timeline"'));
   assert.ok(html.includes("dm-dt-source tone-l1"));
   assert.ok(html.includes("dm-dt-source tone-l2"));
   assert.ok(html.includes("dm-dt-source tone-l3"));
 
-  // Order audit prominent risk callout & AI banner
+  // Order audit risk callout & top-right AI pill + key content bolding
   const auditRiskMd = [
     "### 审核结论",
     "- **是否通过**：**通过**",
     "- **审核内容类型**：格式合规、含非必须材料提示",
-    "- **审核摘要**：自然一段话要素齐备，历史原单客观不可得，准予通过。",
+    "- **审核摘要**：四大章节要素齐备，历史原单客观不可得，准予通过。",
     "",
     "### 缺失信息与闭环风险提示",
-    "- **客观不可得材料（非必须项）**：早期单号系统升级已丢失。"
+    "- **客观不可得材料（非必须项）**：早期单号系统升级已丢失，请重点核对2026-05-06流程归档记录截图。"
   ].join("\n");
   const auditRiskHtml = renderMessage(auditRiskMd, { preset: "order-audit" });
   assert.ok(auditRiskHtml.includes("缺失与闭环风险提示"));
-  assert.ok(auditRiskHtml.includes("dm-ai-audit-banner"));
+  assert.ok(auditRiskHtml.includes('<strong class="dm-key-em">2026-05-06</strong>'));
+  assert.ok(auditRiskHtml.includes("dm-ai-notice-pill"));
+  assert.ok(!auditRiskHtml.includes("dm-ai-audit-banner"));
 });
 
 test("Block #7 sem-section & Block #8 callout: semantic tones, inline callouts, and GH callouts", () => {
@@ -757,6 +786,56 @@ test("normalizeGluedHeadings splits newly added field-guide / order-audit headin
     const out = normalizeGluedHeadings("上一段结束。### " + h + "\n内容");
     assert.ok(out.includes("上一段结束。\n\n### " + h), "should split glued heading: " + h);
   }
+});
+
+test("dual-timeline stacks overlapping error / correct validity / fix spans without collision and renders semantic legend", () => {
+  const md = [
+    "### 异常与核实时间线对照",
+    "#### 系统视角时间线",
+    "- **2025-09-04 ~ 2026-09-03**｜【错误区间】系统错录有效期限：过户系统缺陷致合同到期日被错置为 2026-09-03〔来源：系统数据〕",
+    "- **2026-09-03**｜稽查筛选检出异常：按错录到期日检出合同超期〔来源：系统数据〕",
+    "",
+    "#### 用户核实时间线",
+    "- **2024-05-28**｜原户立户生效：原临电户立户，应有到期日为 2027-05-27〔来源：系统核查〕",
+    "- **2024-05-28 ~ 2027-05-27**｜【正确区间】实际正确有效期限：过户后本应延续至 2027-05-27，并未真正超期〔来源：系统核查〕",
+    "- **2026-09-03 ~ 2026-09-20**｜【修正区间】到期日错误核实与更正：发现错录后发起修正处理〔来源：人工核实〕",
+    "- **2026-09-20**｜更正办结闭环：已完成到期日更正，还原为 2027-05-27〔来源：系统核查〕",
+    "",
+    "- **时间线概括**：系统视角仅见错录有效期（2025-09-04至2026-09-03）并检出异常；用户核实还原实际正确有效期应至2027-05-27，并于2026-09-20完成错误修正。",
+    "- **时间线逻辑审核**：各节点逻辑清晰，**差错影响周期为2026-09-03至2026-09-20（共17天）**，请重点核对 **更正办结日期2026-09-20** 与 **正确到期日2027-05-27**。",
+    "- **佐证材料补充建议**：可参考留存 **过户流程办结截图** 及 **更正后合同信息页面截图**；以上材料均为 **可选补充项，并非必须提供**。"
+  ].join("\n");
+
+  const html = renderMessage(md, { preset: "field-guide" });
+  // Semantic legend & 3 distinct bar semantics
+  assert.ok(html.includes('data-dm-swim-legend="true"'), "should render semantic legend for error/correct/fix");
+  assert.ok(html.includes("错误有效期 / 错录区间"));
+  assert.ok(html.includes("正确有效期 / 应有周期"));
+  assert.ok(html.includes("错误修正 / 整改闭环"));
+  assert.ok(html.includes('data-dm-semantic="error"') && html.includes("is-sem-error"));
+  assert.ok(html.includes('data-dm-semantic="correct"') && html.includes("is-sem-correct"));
+  assert.ok(html.includes('data-dm-semantic="fix"') && html.includes("is-sem-fix"));
+  // Overlapping ranges in verified lane MUST stack onto separate tracks (track 0 and track 1)
+  assert.ok(html.includes('data-dm-bar-tracks="2"'), "verified lane must stack overlapping 正确区间 + 修正区间 into 2 tracks");
+  assert.ok(html.includes('data-dm-bar-track="0"') && html.includes('data-dm-bar-track="1"'));
+  assert.ok(html.includes("dm-swim-canvas is-verified is-multi-track"));
+  // All 5 real dates get vertical dashed lines (no synthetic midpoint)
+  for (const d of ["2024-05-28", "2025-09-04", "2026-09-03", "2026-09-20", "2027-05-27"]) {
+    assert.ok(html.includes(`data-dm-vline-date="${d}"`), `missing vertical dashed line for ${d}`);
+  }
+  // Bottom centered vertical axis pills match semantic labels
+  assert.ok(html.includes('<span class="dm-dt-span-pill is-error">错误有效期</span>'));
+  assert.ok(html.includes('<span class="dm-dt-span-pill is-correct">正确有效期</span>'));
+  assert.ok(html.includes('<span class="dm-dt-span-pill is-fix">错误修正</span>'));
+  // Ensure no bar overflows 98%
+  const barRe = /class="dm-swim-bar[^"]*"\s+style="left:([\d.]+)%;width:([\d.]+)%/g;
+  let m;
+  let barCount = 0;
+  while ((m = barRe.exec(html)) !== null) {
+    barCount++;
+    assert.ok(Number(m[1]) + Number(m[2]) <= 98.01, `bar overflow: left=${m[1]} width=${m[2]}`);
+  }
+  assert.equal(barCount, 3, "should render 3 semantic range bars (error, correct, fix)");
 });
 
 test("dual-timeline lane bars never overflow the track (left + width <= 98%)", () => {

@@ -74,6 +74,7 @@ function parseVerdictBody(bodyText, sectionTitle, props) {
   let detected = null;
   let explicitStatusLineIdx = -1;
   let statusInlineRest = "";
+  let extractedAiNotice = "";
   const tags = Array.isArray(props.tags) ? props.tags.slice() : [];
   const summaryLines = [];
   const extraLines = [];
@@ -83,6 +84,15 @@ function parseVerdictBody(bodyText, sectionTitle, props) {
     const t = raw.trim();
     if (!t) continue;
     const stripped = t.replace(/^[-*•]\s+/, "").trim();
+
+    // 0. Fold inline AI audit disclaimer line into top-right pill tooltip instead of duplicating in body
+    const aiM = /^(?:⚠|⚠️)?\s*(?:\*\*)?(?:AI\s*(?:内容)?审核(?:提醒|提示)|AI\s*生成提醒)(?:\*\*)?\s*[：:]\s*(.+)$/i.exec(
+      stripped
+    );
+    if (aiM) {
+      extractedAiNotice = aiM[1].trim();
+      continue;
+    }
 
     // 1. Status line: 是否通过：通过/驳回 / 审核结论：驳回 / 回单预检结果：通过 / 规则触发结论：已触发...
     const statusM =
@@ -164,7 +174,8 @@ function parseVerdictBody(bodyText, sectionTitle, props) {
     badge: finalBadge,
     tags,
     leadSummary,
-    remainingExtra
+    remainingExtra,
+    extractedAiNotice
   };
 }
 
@@ -203,17 +214,13 @@ export function renderVerdictBannerBlock(section, ctx) {
     : "";
 
   const aiNoticeText =
-    typeof props.aiNotice === "string" && props.aiNotice.trim()
+    parsed.extractedAiNotice ||
+    (typeof props.aiNotice === "string" && props.aiNotice.trim()
       ? props.aiNotice.trim()
-      : "AI 辅助生成内容 · 请业务人员注意审核核对关键字段、时间与结论后再使用";
-  const aiNoticePillHtml = props.aiNotice
-    ? '<span class="dm-ai-notice-pill" title="' + esc(aiNoticeText) + '">AI 生成 · 请注意审核</span>'
-    : "";
-  const aiNoticeBannerHtml = props.aiNotice
-    ? '<div class="dm-ai-audit-banner" data-dm-ai-notice="true">' +
-        '<span class="dm-ai-audit-icon" aria-hidden="true">!</span>' +
-        '<span class="dm-ai-audit-text"><strong>AI 内容审核提醒：</strong>' + esc(aiNoticeText) + "</span>" +
-      "</div>"
+      : "AI 辅助生成内容 · 请业务人员注意审核核对关键字段、时间与结论后再使用");
+  const showAiPill = Boolean(props.aiNotice || parsed.extractedAiNotice);
+  const aiNoticePillHtml = showAiPill
+    ? '<span class="dm-ai-notice-pill" data-dm-ai-notice="true" title="' + esc(aiNoticeText) + '">AI 生成 · 请注意审核</span>'
     : "";
 
   return (
@@ -229,7 +236,6 @@ export function renderVerdictBannerBlock(section, ctx) {
       tagsHtml +
       summaryHtml +
       metaHtml +
-      aiNoticeBannerHtml +
     "</section>"
   );
 }
